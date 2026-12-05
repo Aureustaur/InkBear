@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+Fur and hair reach the brush panel: the engine's bristle settings, a Fixed direction with a Hair
+angle that survives preset loads, the full preset shelf, and a traced icon and logo.
 
 ### Added
 
