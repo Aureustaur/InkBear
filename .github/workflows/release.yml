@@ -2,6 +2,8 @@ name: Release
 
 # A release tag builds what 0.1.0 and 0.2.0 shipped by hand: the stripped Linux binary plus its
 # bare-digest sidecar, attached to the release for that tag. ci.yml runs the gate on the same tag.
+# The release itself, notes included, is written by hand before the tag is pushed; this workflow
+# only fills in the assets.
 on:
   push:
     tags: ['v*.*.*']
@@ -23,6 +25,19 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Fail here rather than after a four-minute build: there is nothing to attach assets to.
+      - name: Check the tag has a release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::No release exists for tag $tag. Create the release and write its notes by hand, then re-run this workflow."
+            exit 1
+          fi
 
       # InkBear depends on ImageBear's editor-core by path (../ImageBear). Check the engine out next
       # to the workspace so the path resolves, as ci.yml does.
@@ -63,34 +78,6 @@ jobs:
           file release/inkbear-linux-x86_64
           cat release/inkbear-linux-x86_64.sha256
 
-      # The notes on 0.1.0 and 0.2.0 are the CHANGELOG section verbatim, written by hand. Create the
-      # release only when the tag has none, so an authored body is never overwritten; one created
-      # here stays a draft until the attached assets check out.
-      - name: Create the release when the tag has none
-        id: release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $tag exists; its notes stay as they are."
-            echo "created=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          version="${tag#v}"
-          # The section heading is kept: it is the first line of the 0.1.0 and 0.2.0 bodies.
-          awk -v heading="## $version" '
-            $0 == heading { found = 1; print; next }
-            found && /^## / { exit }
-            found { print }
-          ' CHANGELOG.md > release-notes.md
-          test -s release-notes.md
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft \
-            --title "InkBear $version" --notes-file release-notes.md
-          echo "created=true" >> "$GITHUB_OUTPUT"
-
       - name: Upload the binary and its checksum
         shell: bash
         env:
@@ -121,10 +108,3 @@ jobs:
           test "${#expected}" -eq 64
           file verify/inkbear-linux-x86_64 | grep -q 'ELF 64-bit LSB pie executable, x86-64.*, stripped'
           echo "$GITHUB_REF_NAME: $actual matches its sidecar"
-
-      - name: Publish a release this workflow created
-        if: steps.release.outputs.created == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
