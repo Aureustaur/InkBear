@@ -26,9 +26,12 @@ make install             # binary, desktop entry and icons under PREFIX (default
 ```
 
 `make install` accepts `DESTDIR` and `PREFIX` for packaging, for example
-`make install DESTDIR=/tmp/stage PREFIX=/usr`. The icon comes from
-`assets/inkbear-icon.svg`; rebuild the PNG with
-`rsvg-convert -w 256 -h 256 assets/inkbear-icon.svg -o assets/inkbear-icon.png`.
+`make install DESTDIR=/tmp/stage PREFIX=/usr`. It installs `assets/inkbear-icon.svg` as the hicolor
+icon, and the app loads `assets/inkbear-icon.png` for its window icon.
+
+The JPGs in `assets/` are the master art and the only originals, so keep them: the two SVGs and the
+PNG are traced from them by `tools/vectorize-assets.sh` (needs ImageMagick, potrace and
+rsvg-convert), which is also how to rebuild them after the art changes.
 
 ## What you can do
 

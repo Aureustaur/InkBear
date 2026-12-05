@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- New icon and logo, traced from the JPG art to SVG with `tools/vectorize-assets.sh`. The icon
+  fills its tile edge to edge, installs as the hicolor icon and is also the window icon. The logo
+  ships as `assets/inkbear-logo.svg`.
+
 ## 0.1.0
 
 First release. InkBear is the painting shell over ImageBear's `editor-core`, so document storage,
