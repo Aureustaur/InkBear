@@ -196,8 +196,13 @@ pub struct InkApp {
     tool: Tool,
     prev_tool: Tool,
     brush: BrushSettings,
-    /// The last hair angle the painter chose, kept while "Fixed direction" is unticked so ticking
+    /// The last hair angle this panel showed, kept while "Fixed direction" is unticked so ticking
     /// it again returns to that angle instead of snapping the grain back to horizontal.
+    ///
+    /// It is deliberately sticky across preset loads: a preset that follows the stroke leaves it
+    /// alone, so the box returns to the angle last in use rather than to zero. It is only a
+    /// convenience for the checkbox and never reaches a saved preset, which writes the brush's own
+    /// `hair_angle_deg`.
     fur_angle_deg: f32,
     pressure_size: bool,
     pressure_opacity: bool,
@@ -299,7 +304,10 @@ impl InkApp {
             tool: Tool::Brush,
             prev_tool: Tool::Brush,
             brush: BUILTIN_BRUSH_PRESETS[1].settings,
-            fur_angle_deg: 0.0,
+            fur_angle_deg: BUILTIN_BRUSH_PRESETS[1]
+                .settings
+                .hair_angle_deg
+                .unwrap_or(0.0),
             pressure_size: true,
             pressure_opacity: false,
             picker: ColorPicker::default(),

@@ -274,7 +274,13 @@ pub fn parse(text: &str) -> Option<(String, String, BrushSettings)> {
                 settings.hair_angle_deg = if value == "follow" {
                     None
                 } else {
-                    value.parse::<f32>().ok()
+                    // A direction is a line, not a heading: 190 degrees is 10, and the engine wraps
+                    // whatever it is given into the same range.
+                    value
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|angle| angle.is_finite())
+                        .map(|angle| angle.rem_euclid(180.0))
                 };
             }
             "smoothing" => settings.smoothing = number(value, settings.smoothing),
