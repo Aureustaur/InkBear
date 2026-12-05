@@ -51,7 +51,7 @@ rsvg-convert), which is also how to rebuild them after the art changes.
   outline animates as marching ants, and quick mask lets the brush paint the mask itself.
 - **Shape the tip** with the full brush engine: size, opacity, flow, hardness, spacing,
   roundness, angle, scatter, grain texture and smoothing, over eight tip shapes. The bristle tip
-  adds curl, hair count, strand length, taper and hair coverage, which shape how fur-like its hairs run.
+  adds curl, hair count, strand length, taper, hair coverage and a fixed hair direction, which shape how fur-like its hairs run.
 - **Save brushes** as presets: one readable text file plus a PNG thumbnail painted by the brush
   itself, in `~/.config/inkbear/presets`. Click one to load it, right-click to remove it, and the
   row lists each saved brush under the category it was saved with. Saving over a loaded preset
