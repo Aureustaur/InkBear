@@ -41,7 +41,7 @@ rsvg-convert), which is also how to rebuild them after the art changes.
 ## What you can do
 
 - **Paint** with a stabilised brush: size, opacity, flow, hardness, spacing, pressure-driven size
-  and opacity, six tip shapes, and the engine's thirteen house brushes, filed under General,
+  and opacity, eight tip shapes, and the engine's twenty house brushes, filed under General,
   Calligraphy, Dry Media, Wet Media, Special and Pixel.
 - **Wet blend** paint: raise the Wet blend slider and the brush picks colour up from the canvas as
   it travels, carrying it along the stroke, so one stroke blends what it crosses instead of only
@@ -50,7 +50,8 @@ rsvg-convert), which is also how to rebuild them after the art changes.
   intersecting with Shift, Alt and Ctrl. Strokes and fills are clipped to the selection, the
   outline animates as marching ants, and quick mask lets the brush paint the mask itself.
 - **Shape the tip** with the full brush engine: size, opacity, flow, hardness, spacing,
-  roundness, angle, scatter, grain texture and smoothing, over six tip shapes.
+  roundness, angle, scatter, grain texture and smoothing, over eight tip shapes. The bristle tip
+  adds curl, hair count, strand length and taper, which shape how fur-like its hairs run.
 - **Save brushes** as presets: one readable text file plus a PNG thumbnail painted by the brush
   itself, in `~/.config/inkbear/presets`. Click one to load it, right-click to remove it, and the
   row lists each saved brush under the category it was saved with. Saving over a loaded preset

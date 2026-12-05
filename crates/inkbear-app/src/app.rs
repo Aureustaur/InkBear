@@ -183,6 +183,8 @@ fn tip_name(tip: BrushTipShape) -> &'static str {
         BrushTipShape::Charcoal => "Charcoal",
         BrushTipShape::Spatter => "Spatter",
         BrushTipShape::WetEdge => "Wet edge",
+        BrushTipShape::Bristle => "Bristle",
+        BrushTipShape::Halftone => "Halftone",
     }
 }
 
@@ -1230,7 +1232,7 @@ impl InkApp {
         self.saved_presets(ui);
     }
 
-    /// The engine's twelve house brushes, grouped under the categories it files them in.
+    /// The engine's house brushes, grouped under the categories it files them in.
     fn brush_presets_row(&mut self, ui: &mut Ui) {
         let mut start = 0;
         while start < BUILTIN_BRUSH_PRESETS.len() {
@@ -1351,6 +1353,19 @@ impl InkApp {
         ) {
             ui.add(egui::Slider::new(&mut self.brush.texture_strength, 0.0..=1.0).text("Texture"))
                 .on_hover_text("Grain for the chalk, charcoal and spatter tips");
+        }
+        // Fur controls, shown with the tip that uses them.
+        if self.brush.tip_shape == BrushTipShape::Bristle {
+            ui.add(egui::Slider::new(&mut self.brush.curl, 0.0..=1.0).text("Curl"))
+                .on_hover_text("How much the hairs bow along the stroke; 0 runs them straight");
+            ui.add(egui::Slider::new(&mut self.brush.hair_count, 1..=24).text("Hairs"))
+                .on_hover_text("How many hairs the tip splits into across its width");
+            ui.add(
+                egui::Slider::new(&mut self.brush.strand_length, 0.2..=3.0).text("Strand length"),
+            )
+            .on_hover_text("How far a hair runs before it breaks");
+            ui.add(egui::Slider::new(&mut self.brush.taper, 0.0..=2.0).text("Taper"))
+                .on_hover_text("How long the stroke takes to reach full width and to fade out; 0 starts and stops square");
         }
         ui.add(egui::Slider::new(&mut self.brush.smoothing, 0.0..=0.9).text("Smoothing"))
             .on_hover_text("Stabiliser: damps the pointer path before it becomes paint");

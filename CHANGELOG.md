@@ -4,6 +4,11 @@
 
 ### Added
 
+- Curl, Hairs, Strand length and Taper sliders in the brush panel when the Bristle tip is chosen,
+  backed by the engine's new settings and saved with presets under the `curl`, `hairs`, `strand`
+  and `taper` keys.
+- The brush panel gains the engine's Fur & Scales and Manga presets, and two new tip shapes pick
+  up the marks behind them: Bristle, whose hairs make fur, and Halftone, a dot screen for tone.
 - New icon and logo, traced from the JPG art to SVG with `tools/vectorize-assets.sh`. The icon
   fills its tile edge to edge, installs as the hicolor icon and is also the window icon. The logo
   ships as `assets/inkbear-logo.svg`.

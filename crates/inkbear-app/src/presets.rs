@@ -129,6 +129,8 @@ fn tip_key(tip: BrushTipShape) -> &'static str {
         BrushTipShape::Charcoal => "charcoal",
         BrushTipShape::Spatter => "spatter",
         BrushTipShape::WetEdge => "wet_edge",
+        BrushTipShape::Bristle => "bristle",
+        BrushTipShape::Halftone => "halftone",
     }
 }
 
@@ -200,6 +202,10 @@ pub fn serialize(name: &str, category: &str, s: BrushSettings) -> String {
          angle = {}\n\
          scatter = {}\n\
          texture = {}\n\
+         curl = {}\n\
+         hairs = {}\n\
+         strand = {}\n\
+         taper = {}\n\
          smoothing = {}\n\
          wet = {}\n\
          blend = {}\n",
@@ -213,6 +219,10 @@ pub fn serialize(name: &str, category: &str, s: BrushSettings) -> String {
         s.angle_deg,
         s.scatter,
         s.texture_strength,
+        s.curl,
+        s.hair_count,
+        s.strand_length,
+        s.taper,
         s.smoothing,
         s.wet_mix,
         blend_key(s.blend_mode),
@@ -246,6 +256,14 @@ pub fn parse(text: &str) -> Option<(String, String, BrushSettings)> {
             "angle" => settings.angle_deg = number(value, settings.angle_deg),
             "scatter" => settings.scatter = number(value, settings.scatter),
             "texture" => settings.texture_strength = number(value, settings.texture_strength),
+            "curl" => settings.curl = number(value, settings.curl),
+            "hairs" => {
+                if let Ok(count) = value.parse::<u32>() {
+                    settings.hair_count = count;
+                }
+            }
+            "strand" => settings.strand_length = number(value, settings.strand_length),
+            "taper" => settings.taper = number(value, settings.taper),
             "smoothing" => settings.smoothing = number(value, settings.smoothing),
             "wet" => settings.wet_mix = number(value, settings.wet_mix),
             "tip" => {
@@ -412,6 +430,10 @@ mod tests {
             smoothing: 0.35,
             blend_mode: BlendMode::Multiply,
             wet_mix: 0.0,
+            curl: 0.6,
+            hair_count: 11,
+            strand_length: 1.7,
+            taper: 1.3,
         }
     }
 
