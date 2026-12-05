@@ -1,8 +1,11 @@
 name: CI
 
+# Release tags (v0.2.0) run the gate too, so a tag is checked before its assets are uploaded by
+# hand. A tag run is expected to be green before anything is attached to the release.
 on:
   push:
     branches: [main, master]
+    tags: ['v*.*.*']
   pull_request:
 
 permissions:
