@@ -196,6 +196,9 @@ pub struct InkApp {
     tool: Tool,
     prev_tool: Tool,
     brush: BrushSettings,
+    /// The last hair angle the painter chose, kept while "Fixed direction" is unticked so ticking
+    /// it again returns to that angle instead of snapping the grain back to horizontal.
+    fur_angle_deg: f32,
     pressure_size: bool,
     pressure_opacity: bool,
     picker: ColorPicker,
@@ -296,6 +299,7 @@ impl InkApp {
             tool: Tool::Brush,
             prev_tool: Tool::Brush,
             brush: BUILTIN_BRUSH_PRESETS[1].settings,
+            fur_angle_deg: 0.0,
             pressure_size: true,
             pressure_opacity: false,
             picker: ColorPicker::default(),
@@ -1251,6 +1255,9 @@ impl InkApp {
                         .selected(preset.settings == self.brush);
                     if ui.add(button).clicked() {
                         self.brush = preset.settings;
+                        if let Some(angle) = self.brush.hair_angle_deg {
+                            self.fur_angle_deg = angle;
+                        }
                         self.preset_name = preset.name.to_string();
                         self.preset_category = preset.category.to_string();
                         self.loaded_preset = None;
@@ -1376,11 +1383,15 @@ impl InkApp {
                 )
                 .changed()
             {
-                self.brush.hair_angle_deg = fixed.then_some(0.0);
+                self.brush.hair_angle_deg = fixed.then_some(self.fur_angle_deg);
             }
             if let Some(angle) = self.brush.hair_angle_deg.as_mut() {
-                ui.add(egui::Slider::new(angle, 0.0..=180.0).text("Hair angle"))
+                let response = ui
+                    .add(egui::Slider::new(angle, 0.0..=180.0).text("Hair angle"))
                     .on_hover_text("Degrees the fur grain runs at, whatever way the stroke goes");
+                if response.changed() {
+                    self.fur_angle_deg = *angle;
+                }
             }
         }
         ui.add(egui::Slider::new(&mut self.brush.smoothing, 0.0..=0.9).text("Smoothing"))
@@ -1485,6 +1496,9 @@ impl InkApp {
             }
             if let Some(i) = apply {
                 self.brush = self.presets[i].settings;
+                if let Some(angle) = self.brush.hair_angle_deg {
+                    self.fur_angle_deg = angle;
+                }
                 self.preset_name = self.presets[i].name.clone();
                 self.preset_category = self.presets[i].category.clone();
                 self.loaded_preset = Some(self.presets[i].name.clone());
