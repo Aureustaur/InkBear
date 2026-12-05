@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.1.0
+
+First release. InkBear is the painting shell over ImageBear's `editor-core`, so document storage,
+stroke math, blending, history and the layered file formats are shared with the rest of the family.
+
+### Added
+
+- Tool rail: brush, eraser, tolerance paint bucket (sampled from the merged image), colour picker
+  and canvas pan.
+- Selections: rectangular marquee, freehand lasso and magic wand, each replacing, adding,
+  subtracting or intersecting (Shift, Alt, Ctrl). Strokes and fills clip to the selection, the
+  outline animates as marching ants, and quick mask lets the brush paint the mask with a red
+  rubylith over what stays unselected.
+- Brush presets saved to `~/.config/inkbear/presets` as a readable text file plus a PNG
+  thumbnail painted by the brush, listed in the panel with the thumbnail and removable from it.
+  The first run seeds Calligraphic, Chalk and Wet ink into that folder, so the row is usable
+  before the painter has saved anything.
+- Smudge tool over the engine's filter brush, taking the current tip's size and hardness.
+- Gradient tool with the engine's five shapes (linear, radial, angle, reflected, diamond), drawn
+  by dragging from the picker colour to the background colour and clipped to the selection.
+- Lock-alpha and clipping-mask toggles for the active layer; the engine already honours both in
+  strokes, fills and gradients.
+- Nib-shaped brush ring that follows roundness and angle, a pressure response curve, a sample
+  radius for the eyedropper, X to trade the foreground and background colours, and all 27 blend
+  modes on the brush.
+- Brush tip controls for roundness, angle, scatter and grain texture, with smoothing exposed as
+  its own slider.
+- Brush engine controls: size, opacity, flow, hardness, spacing, stabiliser, pressure-driven size
+  and opacity, six tip shapes, and Pencil, Ink, Marker, Airbrush and Watercolour presets.
+- Layer stack: add, duplicate, merge down, reorder, delete, visibility, opacity and the engine's
+  27 blend modes.
+- Canvas: cursor-anchored zoom, pan, free rotation, fit to window and a brush-size ring.
+- Dirty-tile texture upload: strokes composite and upload only the 256x256 tiles they touch.
+- HSV colour picker with hue strip, hex and RGB entry, and an editable swatch palette.
+- Undo and redo through the engine's copy-on-write tile-diff history.
+- Open and save `.rpsd` paintings and export PNG.
+- Keyboard shortcuts for every tool and file action.

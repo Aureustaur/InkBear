@@ -1,0 +1,16 @@
+[package]
+name = "inkbear-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "InkBear: a SAI / Clip Studio Paint style painting studio on the ImageBear document engine"
+
+[[bin]]
+name = "inkbear"
+path = "src/main.rs"
+
+[dependencies]
+editor-core.workspace = true
+egui.workspace = true
+eframe.workspace = true
+rfd.workspace = true

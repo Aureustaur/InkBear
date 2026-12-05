@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=InkBear
+Comment=Layered painting studio
+Exec=inkbear %F
+Icon=inkbear
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+Keywords=paint;painting;draw;drawing;brush;canvas;layers;
