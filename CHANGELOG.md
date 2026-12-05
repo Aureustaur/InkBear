@@ -8,6 +8,19 @@
   fills its tile edge to edge, installs as the hicolor icon and is also the window icon. The logo
   ships as `assets/inkbear-logo.svg`.
 
+### Changed
+
+- Wet blend brush: `BrushSettings::wet_mix` makes the engine pick colour up from the canvas and
+  carry it into the paint along the stroke, with a Wet blend slider in the brush panel and a
+  Wet Blend preset under Wet Media. A dry brush paints exactly as before.
+- The quick preset row carries the engine's thirteen house brushes, grouped under their categories
+  (General, Calligraphy, Dry Media, Wet Media, Special, Pixel) instead of five hand-written
+  brushes.
+- Saved presets record their category and are listed under it, so a variant sits beside its
+  family, and old preset files without one read as Custom.
+- Saving over a loaded preset replaces it in place, including a rename, which no longer leaves
+  the old file behind as a stale duplicate.
+
 ## 0.1.0
 
 First release. InkBear is the painting shell over ImageBear's `editor-core`, so document storage,

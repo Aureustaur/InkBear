@@ -16,9 +16,10 @@ const INK: ColorRgba8 = ColorRgba8::from_rgba(232, 236, 242, 255);
 
 /// The presets a painter starts with, so the saved row has something in it before they have
 /// made anything. Only the values that differ from the engine defaults are spelled out.
-const STARTERS: [(&str, BrushSettings); 3] = [
+pub(crate) const STARTERS: [(&str, &str, BrushSettings); 3] = [
     (
         "Calligraphic",
+        "Calligraphy",
         BrushSettings {
             diameter: 26.0,
             hardness: 0.9,
@@ -34,6 +35,7 @@ const STARTERS: [(&str, BrushSettings); 3] = [
     ),
     (
         "Chalk",
+        "Dry Media",
         BrushSettings {
             diameter: 30.0,
             hardness: 0.55,
@@ -51,6 +53,7 @@ const STARTERS: [(&str, BrushSettings); 3] = [
     ),
     (
         "Wet ink",
+        "Wet Media",
         BrushSettings {
             diameter: 16.0,
             hardness: 0.75,
@@ -65,6 +68,7 @@ const STARTERS: [(&str, BrushSettings); 3] = [
 /// A preset read from disk, with its thumbnail uploaded the first time the panel draws it.
 pub struct Preset {
     pub name: String,
+    pub category: String,
     pub settings: BrushSettings,
     thumb: Option<ColorImage>,
     texture: Option<TextureHandle>,
@@ -175,11 +179,17 @@ fn blend_from_key(key: &str) -> Option<BlendMode> {
 }
 
 /// One text file per preset: readable, diffable and hand-editable.
-pub fn serialize(name: &str, s: BrushSettings) -> String {
+pub fn serialize(name: &str, category: &str, s: BrushSettings) -> String {
     let name = name.replace(['\n', '\r'], " ");
+    let category = match category.trim() {
+        "" => "Custom",
+        category => category,
+    }
+    .replace(['\n', '\r'], " ");
     format!(
         "# InkBear brush preset\n\
          name = {name}\n\
+         category = {category}\n\
          diameter = {}\n\
          hardness = {}\n\
          opacity = {}\n\
@@ -191,6 +201,7 @@ pub fn serialize(name: &str, s: BrushSettings) -> String {
          scatter = {}\n\
          texture = {}\n\
          smoothing = {}\n\
+         wet = {}\n\
          blend = {}\n",
         s.diameter,
         s.hardness,
@@ -203,15 +214,17 @@ pub fn serialize(name: &str, s: BrushSettings) -> String {
         s.scatter,
         s.texture_strength,
         s.smoothing,
+        s.wet_mix,
         blend_key(s.blend_mode),
     )
 }
 
 /// Reads a preset back, ignoring comments and unknown keys, and clamping whatever is out of
 /// range. A file without a name is not a preset.
-pub fn parse(text: &str) -> Option<(String, BrushSettings)> {
+pub fn parse(text: &str) -> Option<(String, String, BrushSettings)> {
     let mut settings = BrushSettings::DEFAULT_INIT;
     let mut name: Option<String> = None;
+    let mut category: Option<String> = None;
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -223,6 +236,7 @@ pub fn parse(text: &str) -> Option<(String, BrushSettings)> {
         let (key, value) = (key.trim(), value.trim());
         match key {
             "name" => name = Some(value.to_string()),
+            "category" => category = Some(value.to_string()),
             "diameter" => settings.diameter = number(value, settings.diameter),
             "hardness" => settings.hardness = number(value, settings.hardness),
             "opacity" => settings.opacity = number(value, settings.opacity),
@@ -233,6 +247,7 @@ pub fn parse(text: &str) -> Option<(String, BrushSettings)> {
             "scatter" => settings.scatter = number(value, settings.scatter),
             "texture" => settings.texture_strength = number(value, settings.texture_strength),
             "smoothing" => settings.smoothing = number(value, settings.smoothing),
+            "wet" => settings.wet_mix = number(value, settings.wet_mix),
             "tip" => {
                 if let Some(tip) = tip_from_key(value) {
                     settings.tip_shape = tip;
@@ -247,7 +262,10 @@ pub fn parse(text: &str) -> Option<(String, BrushSettings)> {
         }
     }
     let name = name.filter(|n| !n.is_empty())?;
-    Some((name, settings.sanitized()))
+    let category = category
+        .filter(|c| !c.is_empty())
+        .unwrap_or_else(|| "Custom".to_string());
+    Some((name, category, settings.sanitized()))
 }
 
 fn number(value: &str, fallback: f32) -> f32 {
@@ -277,7 +295,12 @@ pub fn thumbnail(settings: BrushSettings) -> (u32, u32, Vec<u8>) {
     (doc.width, doc.height, doc.export_flattened_rgba8())
 }
 
-pub fn save_to(root: &Path, name: &str, settings: BrushSettings) -> Result<(), String> {
+pub fn save_to(
+    root: &Path,
+    name: &str,
+    category: &str,
+    settings: BrushSettings,
+) -> Result<(), String> {
     fs::create_dir_all(root).map_err(|e| format!("could not create {}: {e}", root.display()))?;
     let slug = slug(name);
     let (w, h, rgba) = thumbnail(settings);
@@ -288,7 +311,7 @@ pub fn save_to(root: &Path, name: &str, settings: BrushSettings) -> Result<(), S
     write(root.join(format!("{slug}.png")), &png)?;
     write(
         root.join(format!("{slug}.brush")),
-        serialize(name, settings).as_bytes(),
+        serialize(name, category, settings).as_bytes(),
     )
 }
 
@@ -305,7 +328,7 @@ pub fn load_from(root: &Path) -> Vec<Preset> {
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
         };
-        let Some((name, settings)) = parse(&text) else {
+        let Some((name, category, settings)) = parse(&text) else {
             continue;
         };
         let thumb = fs::read(path.with_extension("png")).ok().and_then(|bytes| {
@@ -317,19 +340,14 @@ pub fn load_from(root: &Path) -> Vec<Preset> {
         });
         presets.push(Preset {
             name,
+            category,
             settings,
             thumb,
             texture: None,
         });
     }
-    presets.sort_by_key(|p| p.name.to_lowercase());
+    presets.sort_by_key(|p| (p.category.to_lowercase(), p.name.to_lowercase()));
     presets
-}
-
-/// Writes a preset into the user's preset directory.
-pub fn save(name: &str, settings: BrushSettings) -> Result<(), String> {
-    let root = dir().ok_or_else(|| "no configuration directory".to_string())?;
-    save_to(&root, name, settings)
 }
 
 pub fn load() -> Vec<Preset> {
@@ -344,8 +362,8 @@ pub fn seed_into(root: &Path) -> Option<Vec<Preset>> {
         return None;
     }
     let mut wrote = false;
-    for (name, settings) in STARTERS {
-        wrote |= save_to(root, name, settings).is_ok();
+    for (name, category, settings) in STARTERS {
+        wrote |= save_to(root, name, category, settings).is_ok();
     }
     wrote.then(|| load_from(root))
 }
@@ -358,6 +376,11 @@ pub fn seed() -> Option<Vec<Preset>> {
 
 pub fn remove(name: &str) -> Result<(), String> {
     let root = dir().ok_or_else(|| "no configuration directory".to_string())?;
+    remove_from(&root, name)
+}
+
+/// Removes a preset from `root`; a file that is already gone counts as removed.
+pub fn remove_from(root: &Path, name: &str) -> Result<(), String> {
     let slug = slug(name);
     for extension in ["brush", "png"] {
         let path = root.join(format!("{slug}.{extension}"));
@@ -388,15 +411,18 @@ mod tests {
             texture_strength: 0.7,
             smoothing: 0.35,
             blend_mode: BlendMode::Multiply,
+            wet_mix: 0.0,
         }
     }
 
     #[test]
     fn settings_survive_a_round_trip() {
-        let settings = calligraphic();
-        let text = serialize("Chisel wet", settings);
-        let (name, parsed) = parse(&text).expect("preset should parse");
+        let mut settings = calligraphic();
+        settings.wet_mix = 0.45;
+        let text = serialize("Chisel wet", "Calligraphy", settings);
+        let (name, category, parsed) = parse(&text).expect("preset should parse");
         assert_eq!(name, "Chisel wet");
+        assert_eq!(category, "Calligraphy");
         assert_eq!(parsed, settings);
     }
 
@@ -407,8 +433,8 @@ mod tests {
                 blend_mode: mode,
                 ..calligraphic()
             };
-            let text = serialize("Blend", settings);
-            let (_, parsed) = parse(&text).expect("preset should parse");
+            let text = serialize("Blend", "General", settings);
+            let (_, _, parsed) = parse(&text).expect("preset should parse");
             assert_eq!(parsed.blend_mode, mode, "{mode:?} should round-trip");
         }
     }
@@ -416,8 +442,12 @@ mod tests {
     #[test]
     fn parsing_ignores_noise_and_clamps_bad_values() {
         let text = "junk line\n# comment\nname = Rough\nhardness = nope\nscatter = 12\n";
-        let (name, settings) = parse(text).expect("preset should parse");
+        let (name, category, settings) = parse(text).expect("preset should parse");
         assert_eq!(name, "Rough");
+        assert_eq!(
+            category, "Custom",
+            "a file without a category is a custom brush"
+        );
         assert_eq!(settings.hardness, BrushSettings::DEFAULT_INIT.hardness);
         assert_eq!(settings.scatter, 1.0);
         assert!(parse("hardness = 0.5\n").is_none(), "no name, no preset");
@@ -449,11 +479,12 @@ mod tests {
 
         let seeded = seed_into(&root).expect("a missing folder should be seeded");
         assert_eq!(seeded.len(), STARTERS.len());
-        for (name, settings) in STARTERS {
+        for (name, category, settings) in STARTERS {
             let found = seeded
                 .iter()
                 .find(|p| p.name == name)
                 .unwrap_or_else(|| panic!("{name} should be seeded"));
+            assert_eq!(found.category, category, "{name} should keep its category");
             assert_eq!(found.settings, settings, "{name} should keep its values");
             assert!(found.thumb.is_some(), "{name} should carry its thumbnail");
         }
@@ -471,13 +502,14 @@ mod tests {
         let root = std::env::temp_dir().join(format!("inkbear-presets-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
 
-        save_to(&root, "Ink 2 (dry)", calligraphic()).expect("preset should save");
+        save_to(&root, "Ink 2 (dry)", "Calligraphy", calligraphic()).expect("preset should save");
         assert!(root.join("ink-2-dry.brush").exists());
         assert!(root.join("ink-2-dry.png").exists());
 
         let loaded = load_from(&root);
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].name, "Ink 2 (dry)");
+        assert_eq!(loaded[0].category, "Calligraphy");
         assert_eq!(loaded[0].settings, calligraphic());
         assert!(loaded[0].thumb.is_some(), "the thumbnail should load back");
 

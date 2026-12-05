@@ -25,6 +25,11 @@ make gate                # formatting, clippy with warnings denied, and tests
 make install             # binary, desktop entry and icons under PREFIX (default /usr/local)
 ```
 
+`make gate` also paints each starter preset onto a fixed small document and compares it with the
+golden images in `crates/inkbear-app/tests/goldens/starters`, so a brush change cannot quietly
+alter the stroke it makes. Regenerate them deliberately with
+`UPDATE_GOLDENS=1 cargo test -p inkbear-app`.
+
 `make install` accepts `DESTDIR` and `PREFIX` for packaging, for example
 `make install DESTDIR=/tmp/stage PREFIX=/usr`. It installs `assets/inkbear-icon.svg` as the hicolor
 icon, and the app loads `assets/inkbear-icon.png` for its window icon.
@@ -36,15 +41,21 @@ rsvg-convert), which is also how to rebuild them after the art changes.
 ## What you can do
 
 - **Paint** with a stabilised brush: size, opacity, flow, hardness, spacing, pressure-driven size
-  and opacity, six tip shapes, and five presets (Pencil, Ink, Marker, Airbrush, Watercolour).
+  and opacity, six tip shapes, and the engine's thirteen house brushes, filed under General,
+  Calligraphy, Dry Media, Wet Media, Special and Pixel.
+- **Wet blend** paint: raise the Wet blend slider and the brush picks colour up from the canvas as
+  it travels, carrying it along the stroke, so one stroke blends what it crosses instead of only
+  smudging it. The Wet Media category's Wet Blend preset starts there.
 - **Select** with a marquee, a freehand lasso or the magic wand, adding, subtracting and
   intersecting with Shift, Alt and Ctrl. Strokes and fills are clipped to the selection, the
   outline animates as marching ants, and quick mask lets the brush paint the mask itself.
 - **Shape the tip** with the full brush engine: size, opacity, flow, hardness, spacing,
   roundness, angle, scatter, grain texture and smoothing, over six tip shapes.
 - **Save brushes** as presets: one readable text file plus a PNG thumbnail painted by the brush
-  itself, in `~/.config/inkbear/presets`. Click one to load it, right-click to remove it. The
-  first run seeds Calligraphic, Chalk and Wet ink there; remove them like any other preset.
+  itself, in `~/.config/inkbear/presets`. Click one to load it, right-click to remove it, and the
+  row lists each saved brush under the category it was saved with. Saving over a loaded preset
+  replaces it, so renaming moves it instead of leaving a duplicate. The first run seeds
+  Calligraphic, Chalk and Wet ink there; remove them like any other preset.
 - **Smudge** paint with the engine's filter brush, reusing the current tip at its own strength.
 - **Erase**, **fill** a tolerance-based region (sampled from the merged image), and **pick**
   colours straight off the canvas, with a sample radius for averaged picks.

@@ -5,6 +5,8 @@ mod canvas;
 mod icons;
 mod picker;
 mod presets;
+#[cfg(test)]
+mod presets_goldens;
 mod select;
 mod theme;
 

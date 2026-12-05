@@ -2,15 +2,15 @@
 //! document engine. All raster work (tiles, strokes, blending, history, RPSD/PSD) is
 //! `editor-core`; this crate only owns the painting UI.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use editor_core::{
-    BlendMode, BrushSettings, BrushTipShape, CanvasDoc, ColorRgba8, EraserMode, FillToolMode,
-    FilterBrushMode, FilterBrushSession, FilterBrushSettings, GradientSettings, GradientType,
-    HistoryAction, HistoryEntry, LayerId, MarqueeMode, PixelRect, PressureSettings, SelectionOp,
-    StrokeMode, StrokeSession, apply_gradient, apply_paint_bucket, load_rpsd_file, save_png_file,
-    save_rpsd_file,
+    BUILTIN_BRUSH_PRESETS, BlendMode, BrushSettings, BrushTipShape, CanvasDoc, ColorRgba8,
+    EraserMode, FillToolMode, FilterBrushMode, FilterBrushSession, FilterBrushSettings,
+    GradientSettings, GradientType, HistoryAction, HistoryEntry, LayerId, MarqueeMode, PixelRect,
+    PressureSettings, SelectionOp, StrokeMode, StrokeSession, apply_gradient, apply_paint_bucket,
+    load_rpsd_file, save_png_file, save_rpsd_file,
 };
 use egui::{
     Color32, FontId, Frame, Margin, Modifiers, Pos2, Rect, RichText, ScrollArea, Sense, Shape,
@@ -122,55 +122,6 @@ impl Tool {
     }
 }
 
-const fn brush(
-    diameter: f32,
-    hardness: f32,
-    opacity: f32,
-    flow: f32,
-    spacing: f32,
-    smoothing: f32,
-    tip: BrushTipShape,
-) -> BrushSettings {
-    BrushSettings {
-        diameter,
-        hardness,
-        opacity,
-        flow,
-        spacing,
-        tip_shape: tip,
-        roundness: 1.0,
-        angle_deg: 0.0,
-        scatter: 0.0,
-        texture_strength: 0.0,
-        smoothing,
-        blend_mode: BlendMode::Normal,
-    }
-}
-
-/// Painting presets, in the spirit of a SAI tool palette.
-const PRESETS: [(&str, BrushSettings); 5] = [
-    (
-        "Pencil",
-        brush(4.0, 0.9, 1.0, 0.85, 0.05, 0.25, BrushTipShape::Round),
-    ),
-    (
-        "Ink",
-        brush(10.0, 0.97, 1.0, 1.0, 0.04, 0.55, BrushTipShape::Round),
-    ),
-    (
-        "Marker",
-        brush(28.0, 0.8, 0.55, 1.0, 0.06, 0.3, BrushTipShape::Square),
-    ),
-    (
-        "Airbrush",
-        brush(90.0, 0.0, 1.0, 0.06, 0.02, 0.4, BrushTipShape::Round),
-    ),
-    (
-        "Watercolour",
-        brush(60.0, 0.12, 1.0, 0.22, 0.03, 0.5, BrushTipShape::WetEdge),
-    ),
-];
-
 const BLEND_MENU: [BlendMode; 14] = [
     BlendMode::Normal,
     BlendMode::Multiply,
@@ -258,6 +209,8 @@ pub struct InkApp {
     fill_tolerance: u8,
     presets: Vec<Preset>,
     preset_name: String,
+    preset_category: String,
+    loaded_preset: Option<String>,
 
     cursor: Option<Pos2>,
     pressure: f32,
@@ -340,7 +293,7 @@ impl InkApp {
             textures: CanvasTextures::new(),
             tool: Tool::Brush,
             prev_tool: Tool::Brush,
-            brush: PRESETS[1].1,
+            brush: BUILTIN_BRUSH_PRESETS[1].settings,
             pressure_size: true,
             pressure_opacity: false,
             picker: ColorPicker::default(),
@@ -356,6 +309,8 @@ impl InkApp {
             fill_tolerance: 32,
             presets: presets::load(),
             preset_name: "My brush".to_string(),
+            preset_category: "Custom".to_string(),
+            loaded_preset: None,
             cursor: None,
             pressure: 0.75,
             last_sample: None,
@@ -469,17 +424,35 @@ impl InkApp {
     }
 
     fn save_preset(&mut self) {
+        match presets::dir() {
+            Some(root) => self.save_preset_into(&root),
+            None => self.status = "No configuration directory for presets".to_string(),
+        }
+    }
+
+    /// Writes the current brush under the name field. A rename replaces the preset it was
+    /// loaded from, so saving over a preset never leaves the old file lying beside it.
+    fn save_preset_into(&mut self, root: &Path) {
         let name = self.preset_name.trim().to_string();
         let name = if name.is_empty() {
             "Untitled brush".to_string()
         } else {
             name
         };
-        match presets::save(&name, self.brush) {
+        match presets::save_to(root, &name, &self.preset_category, self.brush) {
             Ok(()) => {
-                self.presets = presets::load();
+                let stale = self.loaded_preset.clone().filter(|old| *old != name);
+                let cleanup = stale
+                    .as_ref()
+                    .map(|old| presets::remove_from(root, old))
+                    .transpose();
+                self.presets = presets::load_from(root);
                 self.preset_name = name.clone();
-                self.status = format!("Saved brush preset {name}");
+                self.loaded_preset = Some(name.clone());
+                self.status = match cleanup {
+                    Ok(_) => format!("Saved brush preset {name}"),
+                    Err(e) => format!("Saved {name}, but the old file stayed: {e}"),
+                };
             }
             Err(e) => self.status = format!("Preset not saved: {e}"),
         }
@@ -1257,22 +1230,36 @@ impl InkApp {
         self.saved_presets(ui);
     }
 
-    /// The five house brushes as one-tap starting points, lit when the brush is exactly one.
+    /// The engine's twelve house brushes, grouped under the categories it files them in.
     fn brush_presets_row(&mut self, ui: &mut Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-            for (name, settings) in PRESETS {
-                let button = egui::Button::new(RichText::new(name).size(11.0))
-                    .min_size(vec2(0.0, 20.0))
-                    .selected(settings == self.brush);
-                if ui.add(button).clicked() {
-                    self.brush = settings;
-                    if matches!(self.tool, Tool::Hand | Tool::Bucket | Tool::Dropper) {
-                        self.tool = Tool::Brush;
+        let mut start = 0;
+        while start < BUILTIN_BRUSH_PRESETS.len() {
+            let category = BUILTIN_BRUSH_PRESETS[start].category;
+            let end = start
+                + BUILTIN_BRUSH_PRESETS[start..]
+                    .iter()
+                    .take_while(|preset| preset.category == category)
+                    .count();
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                ui.label(small(category));
+                for preset in &BUILTIN_BRUSH_PRESETS[start..end] {
+                    let button = egui::Button::new(RichText::new(preset.name).size(11.0))
+                        .min_size(vec2(0.0, 20.0))
+                        .selected(preset.settings == self.brush);
+                    if ui.add(button).clicked() {
+                        self.brush = preset.settings;
+                        self.preset_name = preset.name.to_string();
+                        self.preset_category = preset.category.to_string();
+                        self.loaded_preset = None;
+                        if matches!(self.tool, Tool::Hand | Tool::Bucket | Tool::Dropper) {
+                            self.tool = Tool::Brush;
+                        }
                     }
                 }
-            }
-        });
+            });
+            start = end;
+        }
     }
 
     /// A dab drawn with the current size, hardness and flow, beside its numbers.
@@ -1316,6 +1303,10 @@ impl InkApp {
         ui.add(egui::Slider::new(&mut self.brush.opacity, 0.02..=1.0).text("Opacity"));
         ui.add(egui::Slider::new(&mut self.brush.flow, 0.01..=1.0).text("Flow"));
         ui.add(egui::Slider::new(&mut self.brush.hardness, 0.0..=1.0).text("Hardness"));
+        ui.add(egui::Slider::new(&mut self.brush.wet_mix, 0.0..=1.0).text("Wet blend"))
+            .on_hover_text(
+                "How much colour the brush picks up from the canvas and carries into the paint; 0 paints the foreground colour alone",
+            );
         ui.add(egui::Slider::new(&mut self.brush.spacing, 0.02..=0.6).text("Spacing"));
 
         // Which brush this is, before the shape and grain that refine it.
@@ -1415,39 +1406,57 @@ impl InkApp {
         } else {
             let mut apply: Option<usize> = None;
             let mut drop: Option<usize> = None;
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                for (i, preset) in self.presets.iter_mut().enumerate() {
-                    let texture = preset.texture(ui.ctx()).map(|t| t.id());
-                    let (rect, resp) = ui.allocate_exact_size(vec2(46.0, 26.0), Sense::click());
-                    ui.painter().rect_filled(rect, 3.0, theme::BG);
-                    if let Some(id) = texture {
-                        ui.painter().image(
-                            id,
+            // Chips sit under the category their preset was saved with, so a variant stays
+            // beside the family it came from.
+            let mut start = 0;
+            while start < self.presets.len() {
+                let category = self.presets[start].category.clone();
+                let end = start
+                    + self.presets[start..]
+                        .iter()
+                        .take_while(|preset| preset.category == category)
+                        .count();
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                    ui.label(small(&category));
+                    for i in start..end {
+                        let Some(preset) = self.presets.get_mut(i) else {
+                            continue;
+                        };
+                        let texture = preset.texture(ui.ctx()).map(|t| t.id());
+                        let (rect, resp) = ui.allocate_exact_size(vec2(46.0, 26.0), Sense::click());
+                        ui.painter().rect_filled(rect, 3.0, theme::BG);
+                        if let Some(id) = texture {
+                            ui.painter().image(
+                                id,
+                                rect,
+                                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                                Color32::WHITE,
+                            );
+                        }
+                        ui.painter().rect_stroke(
                             rect,
-                            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                            Color32::WHITE,
+                            3.0,
+                            Stroke::new(1.0, theme::LINE),
+                            StrokeKind::Inside,
                         );
+                        let resp =
+                            resp.on_hover_text(format!("{} (right-click to remove)", preset.name));
+                        if resp.clicked() {
+                            apply = Some(i);
+                        }
+                        if resp.secondary_clicked() {
+                            drop = Some(i);
+                        }
                     }
-                    ui.painter().rect_stroke(
-                        rect,
-                        3.0,
-                        Stroke::new(1.0, theme::LINE),
-                        StrokeKind::Inside,
-                    );
-                    let resp =
-                        resp.on_hover_text(format!("{} (right-click to remove)", preset.name));
-                    if resp.clicked() {
-                        apply = Some(i);
-                    }
-                    if resp.secondary_clicked() {
-                        drop = Some(i);
-                    }
-                }
-            });
+                });
+                start = end;
+            }
             if let Some(i) = apply {
                 self.brush = self.presets[i].settings;
                 self.preset_name = self.presets[i].name.clone();
+                self.preset_category = self.presets[i].category.clone();
+                self.loaded_preset = Some(self.presets[i].name.clone());
                 if !matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Smudge) {
                     self.tool = Tool::Brush;
                 }
@@ -1458,6 +1467,9 @@ impl InkApp {
                 match presets::remove(&name) {
                     Ok(()) => {
                         self.presets.remove(i);
+                        if self.loaded_preset.as_deref() == Some(name.as_str()) {
+                            self.loaded_preset = None;
+                        }
                         self.status = format!("Removed preset {name}");
                     }
                     Err(e) => self.status = format!("Preset not removed: {e}"),
@@ -2066,7 +2078,7 @@ mod tests {
             &mut doc,
             (32.0, 32.0),
             StrokeMode::Brush(ColorRgba8::BLACK),
-            PRESETS[1].1,
+            BUILTIN_BRUSH_PRESETS[1].settings,
         )
         .expect("stroke should begin on the active raster layer");
         session.continue_to(&mut doc, (48.0, 32.0));
@@ -2221,6 +2233,34 @@ mod tests {
     }
 
     #[test]
+    fn saving_over_a_loaded_preset_replaces_it() {
+        let root = std::env::temp_dir().join(format!("inkbear-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+
+        let mut app = InkApp::untitled();
+        app.preset_name = "Rough ink".to_string();
+        app.preset_category = "Calligraphy".to_string();
+        app.save_preset_into(&root);
+        assert_eq!(app.presets.len(), 1);
+        assert_eq!(app.presets[0].category, "Calligraphy");
+
+        // Renaming the loaded preset must move it, not leave the old file beside it.
+        app.preset_name = "Rough ink v2".to_string();
+        app.brush.diameter = 33.0;
+        app.save_preset_into(&root);
+        assert_eq!(
+            app.presets.len(),
+            1,
+            "the old preset should not survive a rename"
+        );
+        assert_eq!(app.presets[0].name, "Rough ink v2");
+        assert!((app.presets[0].settings.diameter - 33.0).abs() < 0.01);
+        assert!(!root.join("rough-ink.brush").exists());
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_gradient_drag_runs_from_the_picker_to_the_background() {
         let mut app = InkApp::untitled();
         app.doc = new_document("gradient", 64, 64);
@@ -2286,7 +2326,7 @@ mod tests {
                 tip_shape: BrushTipShape::Chalk,
                 scatter: 0.35,
                 texture_strength: 0.7,
-                ..PRESETS[3].1
+                ..BUILTIN_BRUSH_PRESETS[3].settings
             };
             let mut session = StrokeSession::begin(
                 &mut doc,
@@ -2322,7 +2362,7 @@ mod tests {
             &mut doc,
             (8.0, 32.0),
             StrokeMode::Brush(color_rgba(0, 0, 0, 255)),
-            PRESETS[1].1,
+            BUILTIN_BRUSH_PRESETS[1].settings,
         )
         .expect("stroke should begin on the active raster layer");
         session.continue_to(&mut doc, (56.0, 32.0));

@@ -3,8 +3,10 @@
 
 gate: fmt clippy test
 
+# Scoped to this workspace's package: --all also pulls in the editor-core path
+# dependency, whose own checkout is not InkBear's to reformat.
 fmt:
-	cargo fmt --all -- --check
+	cargo fmt -p inkbear-app -- --check
 
 clippy:
 	cargo clippy --offline --all-targets -- -D warnings
