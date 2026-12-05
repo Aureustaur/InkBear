@@ -1,0 +1,130 @@
+name: Release
+
+# A release tag builds what 0.1.0 and 0.2.0 shipped by hand: the stripped Linux binary plus its
+# bare-digest sidecar, attached to the release for that tag. ci.yml runs the gate on the same tag.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # InkBear depends on ImageBear's editor-core by path (../ImageBear). Check the engine out next
+      # to the workspace so the path resolves, as ci.yml does.
+      - name: Check out ImageBear
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: morganlowe/ImageBear
+          path: _imagebear
+
+      - name: Link the engine where the workspace expects it
+        run: ln -sfn "$GITHUB_WORKSPACE/_imagebear" "$GITHUB_WORKSPACE/../ImageBear"
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Install windowing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libgl1-mesa-dev
+
+      - name: Build
+        run: cargo build --locked --release
+
+      - name: Strip the binary and write its checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          install -m 0755 target/release/inkbear release/inkbear-linux-x86_64
+          strip --strip-all release/inkbear-linux-x86_64
+          # The sidecar holds the bare digest and a newline, as it does on 0.1.0 and 0.2.0, so it
+          # reads as one value rather than sha256sum's path-tagged line.
+          sha256sum release/inkbear-linux-x86_64 | cut -d' ' -f1 \
+            > release/inkbear-linux-x86_64.sha256
+          file release/inkbear-linux-x86_64
+          cat release/inkbear-linux-x86_64.sha256
+
+      # The notes on 0.1.0 and 0.2.0 are the CHANGELOG section verbatim, written by hand. Create the
+      # release only when the tag has none, so an authored body is never overwritten; one created
+      # here stays a draft until the attached assets check out.
+      - name: Create the release when the tag has none
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag exists; its notes stay as they are."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version="${tag#v}"
+          # The section heading is kept: it is the first line of the 0.1.0 and 0.2.0 bodies.
+          awk -v heading="## $version" '
+            $0 == heading { found = 1; print; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "InkBear $version" --notes-file release-notes.md
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the binary and its checksum
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            release/inkbear-linux-x86_64 release/inkbear-linux-x86_64.sha256
+
+      # Read the assets back off the release: the sidecar must describe the uploaded binary, and
+      # both must be the files this build produced.
+      - name: Check the attached assets against the built files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf verify && mkdir -p verify
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir verify \
+            --pattern 'inkbear-linux-x86_64*'
+          test -f verify/inkbear-linux-x86_64
+          test -f verify/inkbear-linux-x86_64.sha256
+          test "$(ls verify | wc -l)" -eq 2
+          cmp release/inkbear-linux-x86_64 verify/inkbear-linux-x86_64
+          expected=$(cat verify/inkbear-linux-x86_64.sha256)
+          actual=$(sha256sum verify/inkbear-linux-x86_64 | cut -d' ' -f1)
+          test "$expected" = "$actual"
+          test "${#expected}" -eq 64
+          file verify/inkbear-linux-x86_64 | grep -q 'ELF 64-bit LSB pie executable, x86-64.*, stripped'
+          echo "$GITHUB_REF_NAME: $actual matches its sidecar"
+
+      - name: Publish a release this workflow created
+        if: steps.release.outputs.created == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
