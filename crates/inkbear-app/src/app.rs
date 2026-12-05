@@ -1368,6 +1368,20 @@ impl InkApp {
                 .on_hover_text("How long the stroke takes to reach full width and to fade out; 0 starts and stops square");
             ui.add(egui::Slider::new(&mut self.brush.hair_coverage, 0.2..=1.4).text("Coverage"))
                 .on_hover_text("How much of the gap between hairs each hair fills; past 1 they overlap into a solid band");
+            let mut fixed = self.brush.hair_angle_deg.is_some();
+            if ui
+                .checkbox(&mut fixed, "Fixed direction")
+                .on_hover_text(
+                    "Hold the hairs at one angle instead of running them along the stroke",
+                )
+                .changed()
+            {
+                self.brush.hair_angle_deg = fixed.then_some(0.0);
+            }
+            if let Some(angle) = self.brush.hair_angle_deg.as_mut() {
+                ui.add(egui::Slider::new(angle, 0.0..=180.0).text("Hair angle"))
+                    .on_hover_text("Degrees the fur grain runs at, whatever way the stroke goes");
+            }
         }
         ui.add(egui::Slider::new(&mut self.brush.smoothing, 0.0..=0.9).text("Smoothing"))
             .on_hover_text("Stabiliser: damps the pointer path before it becomes paint");

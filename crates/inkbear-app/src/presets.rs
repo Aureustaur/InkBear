@@ -207,6 +207,7 @@ pub fn serialize(name: &str, category: &str, s: BrushSettings) -> String {
          strand = {}\n\
          taper = {}\n\
          coverage = {}\n\
+         hair_dir = {}\n\
          smoothing = {}\n\
          wet = {}\n\
          blend = {}\n",
@@ -225,6 +226,8 @@ pub fn serialize(name: &str, category: &str, s: BrushSettings) -> String {
         s.strand_length,
         s.taper,
         s.hair_coverage,
+        s.hair_angle_deg
+            .map_or("follow".to_string(), |a| a.to_string()),
         s.smoothing,
         s.wet_mix,
         blend_key(s.blend_mode),
@@ -267,6 +270,13 @@ pub fn parse(text: &str) -> Option<(String, String, BrushSettings)> {
             "strand" => settings.strand_length = number(value, settings.strand_length),
             "taper" => settings.taper = number(value, settings.taper),
             "coverage" => settings.hair_coverage = number(value, settings.hair_coverage),
+            "hair_dir" => {
+                settings.hair_angle_deg = if value == "follow" {
+                    None
+                } else {
+                    value.parse::<f32>().ok()
+                };
+            }
             "smoothing" => settings.smoothing = number(value, settings.smoothing),
             "wet" => settings.wet_mix = number(value, settings.wet_mix),
             "tip" => {
@@ -438,6 +448,7 @@ mod tests {
             strand_length: 1.7,
             taper: 1.3,
             hair_coverage: 0.85,
+            hair_angle_deg: Some(35.0),
         }
     }
 
