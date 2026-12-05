@@ -83,6 +83,6 @@ vectorize() {
 # The icon art sits on a white margin with a soft drop shadow. Cropping to the tile leaves the
 # shadow out, so a launcher shows the rounded square edge to edge.
 vectorize assets/InkBear-Icon.jpg assets/inkbear-icon.svg 10 640 0x1 1776x1776+136+136 "#1E2837"
-vectorize assets/InkBear-logo.jpg assets/inkbear-logo.svg 8 1376
+vectorize assets/InkBear-logo.jpg assets/inkbear-logo.svg 8 2000
 
 rsvg-convert -w 256 -h 256 assets/inkbear-icon.svg -o assets/inkbear-icon.png
