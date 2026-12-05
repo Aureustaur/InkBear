@@ -26,6 +26,9 @@ allow = [
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# The engine is a path dependency with no version of its own, so the wildcard rule stays pointed
+# at registry dependencies.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "InkBear: a SAI / Clip Studio Paint style painting studio on the ImageBear document engine"
+publish = false
 
 [[bin]]
 name = "inkbear"
