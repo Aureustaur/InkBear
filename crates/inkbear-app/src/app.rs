@@ -1366,6 +1366,8 @@ impl InkApp {
             .on_hover_text("How far a hair runs before it breaks");
             ui.add(egui::Slider::new(&mut self.brush.taper, 0.0..=2.0).text("Taper"))
                 .on_hover_text("How long the stroke takes to reach full width and to fade out; 0 starts and stops square");
+            ui.add(egui::Slider::new(&mut self.brush.hair_coverage, 0.2..=1.4).text("Coverage"))
+                .on_hover_text("How much of the gap between hairs each hair fills; past 1 they overlap into a solid band");
         }
         ui.add(egui::Slider::new(&mut self.brush.smoothing, 0.0..=0.9).text("Smoothing"))
             .on_hover_text("Stabiliser: damps the pointer path before it becomes paint");

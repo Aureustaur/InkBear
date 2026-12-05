@@ -4,9 +4,9 @@
 
 ### Added
 
-- Curl, Hairs, Strand length and Taper sliders in the brush panel when the Bristle tip is chosen,
-  backed by the engine's new settings and saved with presets under the `curl`, `hairs`, `strand`
-  and `taper` keys.
+- Curl, Hairs, Strand length, Taper and Coverage sliders in the brush panel when the Bristle tip is
+  chosen, backed by the engine's new settings and saved with presets under the `curl`, `hairs`,
+  `strand`, `taper` and `coverage` keys.
 - The brush panel gains the engine's Fur & Scales and Manga presets, and two new tip shapes pick
   up the marks behind them: Bristle, whose hairs make fur, and Halftone, a dot screen for tone.
 - New icon and logo, traced from the JPG art to SVG with `tools/vectorize-assets.sh`. The icon
