@@ -315,4 +315,26 @@ mod tests {
         let tag = latest_tag().expect("github.com should answer");
         assert!(Version::parse(&tag).is_some(), "{tag}");
     }
+
+    /// Live: fetches a published asset and its sidecar, the same two requests the Update button
+    /// makes, and stops before anything is installed. Ignored for the same reason.
+    #[test]
+    #[ignore = "needs github.com"]
+    fn the_live_download_agrees_with_its_published_sidecar() {
+        let dir = scratch("live-download");
+        let binary = dir.join("inkbear");
+        let sidecar = dir.join("inkbear.sha256");
+        fetch(&url("v0.3.0", ASSET), &binary).expect("the asset downloads");
+        fetch(&url("v0.3.0", &format!("{ASSET}.sha256")), &sidecar).expect("the sidecar downloads");
+
+        let published = fs::read_to_string(&sidecar)
+            .expect("sidecar text")
+            .trim()
+            .to_string();
+        let downloaded = crate::app::sha256_file(&binary).expect("digest of the download");
+
+        assert_eq!(downloaded, published);
+        assert!(fs::metadata(&binary).expect("metadata").len() > 1_000_000);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
