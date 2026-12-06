@@ -28,6 +28,8 @@ formats changed.
   uploaded.
 - `inkbear --version` prints the version and the sha256 of the running binary, so the installed copy
   can be matched against the host build or the container asset without running anything else.
+- A Help, About InkBear window with the version, a one-line description and the same digest, so the
+  installed copy says which build it is without leaving the app.
 
 ## 0.2.0
 

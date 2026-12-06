@@ -10,7 +10,6 @@ mod presets_goldens;
 mod select;
 mod theme;
 
-use sha2::{Digest, Sha256};
 use std::io::Write;
 
 /// The window icon is the same traced icon the desktop entry installs, decoded once at startup.
@@ -30,11 +29,10 @@ fn app_icon() -> Option<egui::IconData> {
 /// only way to tell them apart, so this hashes the executable that is running rather than any file
 /// beside it: started from `release/inkbear-linux-x86_64`, the line matches its sidecar.
 fn print_version() -> std::io::Result<()> {
-    let exe = std::env::current_exe()?;
-    let bytes = std::fs::read(exe)?;
+    let digest = app::binary_sha256()?;
     let mut out = std::io::stdout().lock();
     writeln!(out, "inkbear {}", env!("CARGO_PKG_VERSION"))?;
-    writeln!(out, "sha256 {:x}", Sha256::digest(&bytes))?;
+    writeln!(out, "sha256 {digest}")?;
     out.flush()
 }
 

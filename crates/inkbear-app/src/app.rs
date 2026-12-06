@@ -17,6 +17,8 @@ use egui::{
     Stroke, StrokeKind, Ui, Vec2, ViewportCommand, pos2, vec2,
 };
 
+use sha2::{Digest, Sha256};
+
 use crate::canvas::{CanvasTextures, View, visible_tiles};
 use crate::icons::{self, Icon, IconButton};
 use crate::picker::ColorPicker;
@@ -239,6 +241,12 @@ pub struct InkApp {
     new_w: u32,
     new_h: u32,
     new_name: String,
+
+    show_about: bool,
+    /// The digest of the executable this window is running, read once when the About window is
+    /// first opened: it is what tells the host build and the container asset apart, and hashing
+    /// 30 MB is not something to repeat on every frame.
+    about_digest: Option<String>,
 }
 
 /// The pointer and key state the canvas needs for one frame, read once.
@@ -280,6 +288,15 @@ impl CanvasInput {
             now: i.time,
         })
     }
+}
+
+/// The sha256 of the executable that is running, which is how a copy found on `PATH` is matched to
+/// the build it came from: started from `release/inkbear-linux-x86_64` the digest is the one in
+/// that file's `.sha256` sidecar. `--version` prints the same value.
+pub fn binary_sha256() -> std::io::Result<String> {
+    let exe = std::env::current_exe()?;
+    let bytes = std::fs::read(exe)?;
+    Ok(format!("{:x}", Sha256::digest(&bytes)))
 }
 
 impl InkApp {
@@ -340,6 +357,8 @@ impl InkApp {
             new_w: 1800,
             new_h: 1200,
             new_name: "Untitled".to_string(),
+            show_about: false,
+            about_digest: None,
         }
     }
 
@@ -970,6 +989,11 @@ impl InkApp {
                             }
                             if menu_action(ui, "Delete layer", "") {
                                 self.delete_layer();
+                            }
+                        });
+                        ui.menu_button("Help", |ui| {
+                            if menu_action(ui, "About InkBear", "") {
+                                self.show_about = true;
                             }
                         });
                     });
@@ -2014,6 +2038,46 @@ impl InkApp {
                 self.show_new = false;
             }
         }
+
+        if self.show_about {
+            let mut open = true;
+            let digest = self
+                .about_digest
+                .get_or_insert_with(|| match binary_sha256() {
+                    Ok(digest) => digest,
+                    Err(err) => format!("unavailable: {err}"),
+                })
+                .clone();
+            egui::Window::new("About InkBear")
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.label(
+                        RichText::new("InkBear")
+                            .size(18.0)
+                            .strong()
+                            .color(theme::ACCENT),
+                    );
+                    ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
+                    ui.add_space(6.0);
+                    ui.label(
+                        "Completely local painting and illustration. No account, no network, no AI.",
+                    );
+                    ui.label(small(
+                        "A painting shell over ImageBear's editor-core: tiles, strokes, layers, PSD and RPSD.",
+                    ));
+                    ui.add_space(8.0);
+                    ui.label(small("Build"));
+                    ui.add(egui::Label::new(small(digest)).selectable(true));
+                    ui.add_space(6.0);
+                    ui.label(small("Apache-2.0"));
+                });
+            if !open {
+                self.show_about = false;
+            }
+        }
     }
 
     fn sync_title(&mut self, ctx: &egui::Context) {
@@ -2462,5 +2526,36 @@ mod tests {
         assert_eq!(doc.layers.len(), 4);
         assert!(doc.delete_layer(id));
         assert_eq!(doc.layers.len(), 3);
+    }
+
+    #[test]
+    fn the_running_binary_digests_to_sixty_four_lowercase_hex() {
+        let digest = binary_sha256().expect("read the test executable");
+        assert_eq!(digest.len(), 64);
+        assert!(
+            digest
+                .chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+        );
+    }
+
+    /// The About window has no window manager to see it here, so run one frame of it headless: the
+    /// body executes, the digest is read once, and nothing asks to close what the menu just opened.
+    #[test]
+    fn the_about_window_draws_a_frame_and_stays_open() {
+        let ctx = egui::Context::default();
+        let mut app = InkApp::untitled();
+        app.show_about = true;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ctx| {
+            app.dialogs(ctx);
+        });
+        // Nothing renders these headless, and epaint panics when deltas are dropped unapplied.
+        output.textures_delta.clear();
+        assert!(app.show_about, "the window closed itself");
+        assert_eq!(
+            app.about_digest.as_deref().map(str::len),
+            Some(64),
+            "the digest line was filled in"
+        );
     }
 }
