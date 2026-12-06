@@ -5,9 +5,10 @@
 ### Added
 
 - An optional update check in Help, About InkBear, off until it is turned on: one request to
-  github.com for the newest release, made through the system `curl` so the build gains no network
-  stack. The switch is kept in `~/.config/inkbear/settings`, and the window says when a newer
-  release exists.
+  github.com for the newest release, at most once a day, made through the system `curl` so the
+  build gains no network stack. The switch and the time of the last check are kept in
+  `~/.config/inkbear/settings`, the manual Check button is unaffected, and the window says when a
+  newer release exists.
 - An Update button that downloads that release's binary and its sidecar, refuses the file unless
   the digest matches, and replaces the running binary in one atomic rename, then asks for a restart.
 

@@ -169,11 +169,35 @@ fn reason(stderr: &[u8], fallback: &str) -> String {
     }
 }
 
-/// `~/.config/inkbear/settings`, one `key = value` per line. Only the update switch lives here, and
-/// the file is written when the switch changes rather than on every launch.
+/// `~/.config/inkbear/settings`, one `key = value` per line. The update switch and the time of the
+/// last check live here, and the file is written when either changes rather than on every launch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     pub check_updates: bool,
+    /// Seconds since the Unix epoch when a check last finished, so that starting the app again the
+    /// same day does not ask github.com a second time.
+    pub last_check: Option<u64>,
+}
+
+/// How long an automatic check waits before it may run again.
+const CHECK_INTERVAL: u64 = 24 * 60 * 60;
+
+/// Seconds since the Unix epoch, or 0 for a clock set before it.
+pub fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0)
+}
+
+/// Whether the automatic check may run, given when it last finished. A clock that moved backwards
+/// counts as due, so a timezone or NTP jump cannot hold the check off for the rest of the year.
+pub fn is_due(last: Option<u64>, now: u64) -> bool {
+    match last {
+        None => true,
+        Some(last) if now < last => true,
+        Some(last) => now - last >= CHECK_INTERVAL,
+    }
 }
 
 pub fn settings_path() -> Option<PathBuf> {
@@ -191,8 +215,12 @@ pub fn parse_settings(text: &str) -> Settings {
         let Some((key, value)) = line.split_once('=') else {
             continue;
         };
-        if key.trim() == "check_updates" {
-            settings.check_updates = matches!(value.trim(), "on" | "true" | "yes");
+        match key.trim() {
+            "check_updates" => {
+                settings.check_updates = matches!(value.trim(), "on" | "true" | "yes");
+            }
+            "last_check" => settings.last_check = value.trim().parse().ok(),
+            _ => {}
         }
     }
     settings
@@ -211,15 +239,26 @@ pub fn save_settings(settings: &Settings) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    let body = format!(
+    fs::write(path, settings_text(settings))
+}
+
+/// The file's contents, kept separate from the write so the format can be tested without a disk.
+pub fn settings_text(settings: &Settings) -> String {
+    let mut body = String::from(
         "# InkBear settings. One key per line.\n\
          #\n\
-         # check_updates = on makes InkBear ask github.com for the newest release when it starts.\n\
-         # Nothing is sent anywhere while this is off.\n\
-         check_updates = {}\n",
-        if settings.check_updates { "on" } else { "off" }
+         # check_updates = on lets InkBear ask github.com for the newest release, at most once a\n\
+         # day. Nothing is sent anywhere while this is off.\n",
     );
-    fs::write(path, body)
+    body.push_str(if settings.check_updates {
+        "check_updates = on\n"
+    } else {
+        "check_updates = off\n"
+    });
+    if let Some(last) = settings.last_check {
+        body.push_str(&format!("last_check = {last}\n"));
+    }
+    body
 }
 
 #[cfg(test)]
@@ -249,6 +288,35 @@ mod tests {
         assert!(parse_settings("check_updates = on\n").check_updates);
         assert!(!parse_settings("check_updates = off\n").check_updates);
         assert!(parse_settings("# check_updates = off\ncheck_updates = true\n").check_updates);
+    }
+
+    #[test]
+    fn settings_survive_a_trip_through_their_text() {
+        let on = Settings {
+            check_updates: true,
+            last_check: Some(1_796_569_531),
+        };
+        assert_eq!(parse_settings(&settings_text(&on)), on);
+
+        let off = Settings {
+            check_updates: false,
+            last_check: None,
+        };
+        assert_eq!(parse_settings(&settings_text(&off)), off);
+        assert_eq!(parse_settings("last_check = 42\n").last_check, Some(42));
+        assert_eq!(parse_settings("last_check = soon\n").last_check, None);
+    }
+
+    #[test]
+    fn a_check_is_due_once_a_day_has_passed() {
+        assert!(is_due(None, 1_000), "the first check is always due");
+        assert!(!is_due(Some(1_000), 1_000), "not twice in the same second");
+        assert!(!is_due(Some(1_000), 1_000 + CHECK_INTERVAL - 1));
+        assert!(is_due(Some(1_000), 1_000 + CHECK_INTERVAL));
+        assert!(
+            is_due(Some(2_000), 1_000),
+            "a clock that went backwards must not hold the check off"
+        );
     }
 
     #[test]

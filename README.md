@@ -66,8 +66,9 @@ if the finished binary starts asking for a newer glibc than that.
 
 Help, About InkBear can look for a newer release and install it. The check is off by default and
 the switch is kept in `~/.config/inkbear/settings`; once it is on, InkBear asks github.com for the
-newest release when it starts, or when you press Check for updates. The request goes through the
-system `curl`, so the build itself gains no network stack, and only that one host is contacted.
+newest release at most once a day, the time of the last check is kept beside the switch, and Check
+for updates still asks immediately whenever you press it. The request goes through the system
+`curl`, so the build itself gains no network stack, and only that one host is contacted.
 
 Updating downloads `inkbear-linux-x86_64` and its `.sha256` from that release, refuses the file
 unless the digest matches, and renames it over the running binary, so restart InkBear to run the
@@ -146,8 +147,8 @@ rather than the whole canvas.
 These follow the ImageBear engineering charter, which InkBear shares:
 
 - No AI, no telemetry, no accounts. All painting is local and deterministic. The one exception is
-  the update check in Help, About InkBear: off unless you turn it on, one request to github.com,
-  and nothing about you or your work in it.
+  the update check in Help, About InkBear: off unless you turn it on, at most one request a day to
+  github.com, and nothing about you or your work in it.
 - Pure Rust crates under MIT, Apache-2.0, BSD or Zlib licences only.
 - Strict core/UI separation: the engine has zero `egui`, `eframe` or `rfd` dependencies, and
   InkBear adds no engine code of its own.

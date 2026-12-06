@@ -272,7 +272,7 @@ pub struct InkApp {
     /// 30 MB is not something to repeat on every frame.
     about_digest: Option<String>,
 
-    check_updates: bool,
+    settings: updates::Settings,
     updates: UpdateState,
     updates_rx: Option<Receiver<UpdateEvent>>,
 }
@@ -340,8 +340,9 @@ impl InkApp {
         if let Some(seeded) = presets::seed() {
             app.presets = seeded;
         }
-        // The one automatic request, and only when the painter turned it on.
-        if app.check_updates {
+        // The one automatic request: only when the painter turned it on, and only once a day, so
+        // starting the app repeatedly is not the same as asking repeatedly.
+        if app.settings.check_updates && updates::is_due(app.settings.last_check, updates::now()) {
             app.start_check(&cc.egui_ctx);
         }
         app
@@ -396,7 +397,7 @@ impl InkApp {
             new_name: "Untitled".to_string(),
             show_about: false,
             about_digest: None,
-            check_updates: updates::load_settings().check_updates,
+            settings: updates::load_settings(),
             updates: UpdateState::default(),
             updates_rx: None,
         }
@@ -2076,10 +2077,14 @@ impl InkApp {
                     }
                     _ => UpdateState::Current,
                 };
+                self.record_check();
             }
             Ok(UpdateEvent::Checked(Err(err))) => {
                 self.updates_rx = None;
                 self.updates = UpdateState::Failed(err);
+                // A failed attempt counts too: otherwise an unreachable network would mean a
+                // request on every single start.
+                self.record_check();
             }
             Ok(UpdateEvent::Installed(Ok(tag))) => {
                 self.updates_rx = None;
@@ -2092,6 +2097,15 @@ impl InkApp {
             }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => self.updates_rx = None,
+        }
+    }
+
+    /// Notes that a check finished and writes the time beside the switch, so the automatic check
+    /// waits a day even after an attempt that failed.
+    fn record_check(&mut self) {
+        self.settings.last_check = Some(updates::now());
+        if let Err(err) = updates::save_settings(&self.settings) {
+            self.updates = UpdateState::Failed(format!("settings: {err}"));
         }
     }
 
@@ -2178,16 +2192,13 @@ impl InkApp {
                     ui.add_space(8.0);
                     ui.separator();
                     ui.add_space(4.0);
-                    let mut check = self.check_updates;
+                    let mut check = self.settings.check_updates;
                     if ui
-                        .checkbox(&mut check, "Check for updates on launch")
+                        .checkbox(&mut check, "Check for updates once a day")
                         .changed()
                     {
-                        self.check_updates = check;
-                        let settings = updates::Settings {
-                            check_updates: check,
-                        };
-                        if let Err(err) = updates::save_settings(&settings) {
+                        self.settings.check_updates = check;
+                        if let Err(err) = updates::save_settings(&self.settings) {
                             self.updates = UpdateState::Failed(format!("settings: {err}"));
                         } else if check && matches!(self.updates, UpdateState::Idle) {
                             self.start_check(ctx);
@@ -2196,7 +2207,13 @@ impl InkApp {
                     ui.add_space(4.0);
                     match self.updates.clone() {
                         UpdateState::Idle => {
-                            ui.label(small("Off: nothing is sent anywhere."));
+                            if self.settings.check_updates {
+                                ui.label(small(
+                                    "Checked in the last day; the next check is a day away.",
+                                ));
+                            } else {
+                                ui.label(small("Off: nothing is sent anywhere."));
+                            }
                             if ui.button("Check for updates").clicked() {
                                 self.start_check(ctx);
                             }
