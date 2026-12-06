@@ -35,8 +35,11 @@ jobs:
       - name: Link the engine where the workspace expects it
         run: ln -sfn "$GITHUB_WORKSPACE/_imagebear" "$GITHUB_WORKSPACE/../ImageBear"
 
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # Pinned to one release instead of `stable`, which moves every six weeks and takes the
+      # release assets' bytes with it.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
