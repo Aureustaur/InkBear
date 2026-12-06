@@ -38,6 +38,10 @@ alter the stroke it makes. Regenerate them deliberately with
 `make install DESTDIR=/tmp/stage PREFIX=/usr`. It installs `assets/inkbear-icon.svg` as the hicolor
 icon, and the app loads `assets/inkbear-icon.png` for its window icon.
 
+`make install-user` does the same into `~/.local` without root, and `make sync-enable` installs a
+systemd user path unit that reruns it whenever `target/release/inkbear` is rebuilt, so a local
+build becomes the launcher's InkBear on its own. `make sync-disable` removes it.
+
 The JPGs in `assets/` are the master art and the only originals, so keep them: the two SVGs and the
 PNG are traced from them by `tools/vectorize-assets.sh` (needs ImageMagick, potrace and
 rsvg-convert), which is also how to rebuild them after the art changes.

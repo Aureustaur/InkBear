@@ -1,0 +1,10 @@
+[Unit]
+Description=Install InkBear when the release build is replaced
+
+[Path]
+# The file cargo writes at the end of `cargo build --release`.
+PathChanged=@PROJECT@/target/release/inkbear
+Unit=inkbear-sync.service
+
+[Install]
+WantedBy=default.target

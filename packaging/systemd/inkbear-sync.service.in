@@ -1,0 +1,14 @@
+[Unit]
+Description=Install InkBear from the local release build
+Documentation=file://@PROJECT@/README.md
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT@
+# A user manager does not inherit the login shell's PATH, so say where cargo and make are. The
+# install itself runs as this user and touches nothing outside ~/.local.
+Environment=PATH=%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+# install-user rebuilds only if target/release/inkbear is stale, then copies the binary, the
+# desktop entry and the icons into ~/.local.
+ExecStart=/usr/bin/make --no-print-directory install-user
+TimeoutStartSec=120
