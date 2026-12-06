@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=InkBear
-Comment=Layered painting studio
+Comment=Completely local painting studio with no account and no AI
 Exec=inkbear %F
 Icon=inkbear
 Terminal=false

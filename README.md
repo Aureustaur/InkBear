@@ -1,8 +1,10 @@
 # InkBear
 
-InkBear is the painting studio of the Bear family: a fast, local, layer-based painting app in
-Rust with the workflow of PaintTool SAI, Clip Studio Paint and Procreate. It sits beside
-ImageBear (the raster and vector photo editor) and CutBear (the vinyl cutting companion).
+**Completely local painting and illustration in Rust. No account, no AI, no nonsense.**
+
+InkBear is the painting studio of the Bear family: a fast, layer-based painting app with the
+workflow of PaintTool SAI, Clip Studio Paint and Procreate. It sits beside ImageBear (the
+raster and vector image editor) and CutBear (the vinyl cutting companion).
 
 InkBear is a shell only. The document engine — sparse 256x256 copy-on-write tiles, the brush and
 eraser stroke engine, blending, the compositor, the undo history and the PSD/RPSD readers and
@@ -109,7 +111,7 @@ rather than the whole canvas.
 
 These follow the ImageBear engineering charter, which InkBear shares:
 
-- No generative AI, no network services, no telemetry, no accounts. All painting is local and
+- No AI, no network services, no telemetry, no accounts. All painting is local and
   deterministic.
 - Pure Rust crates under MIT, Apache-2.0, BSD or Zlib licences only.
 - Strict core/UI separation: the engine has zero `egui`, `eframe` or `rfd` dependencies, and
