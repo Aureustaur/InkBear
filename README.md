@@ -6,7 +6,7 @@
 
   **Completely local painting and illustration in Rust. No account, no AI, no nonsense.**
 
-  [![Version: v0.4.0](https://img.shields.io/badge/Version-v0.4.0-success.svg)](https://github.com/morganlowe/InkBear/releases)
+  [![Version: v0.4.0](https://img.shields.io/badge/Version-v0.4.1-success.svg)](https://github.com/morganlowe/InkBear/releases)
   [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
   [![Platform: Linux x86_64](https://img.shields.io/badge/Platform-Linux_x86_64-orange.svg)](#install)
   [![Stack: Rust | egui](https://img.shields.io/badge/Stack-Rust_%7C_egui-red.svg)](#architecture)

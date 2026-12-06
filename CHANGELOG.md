@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.1
+
+No application change; this release carries documentation corrections.
+
+### Changed
+
+- The README is laid out like ImageBear's: a logo banner, version and licence badges, a linked
+  contents line, and tables for features, formats, install and configuration. It also states the
+  formats correctly, with PSD as an open-only format, RPSD as what InkBear saves and PNG as the
+  export.
+- `SECURITY.md` names 0.4.x as the supported line.
+
 ## 0.4.0
 
 ### Added
