@@ -1,5 +1,5 @@
 # InkBear quality gate. `make gate` is the check every change must pass.
-.PHONY: gate clippy test fmt run release install
+.PHONY: gate clippy test fmt run release repro install
 
 gate: fmt clippy test
 
@@ -19,6 +19,11 @@ run:
 
 release:
 	cargo build --offline --release
+
+# The release asset, built in the pinned container under packaging/repro, so a tag and a developer
+# machine produce the same bytes. `make release` stays the quick local build.
+repro:
+	./packaging/repro/build.sh
 
 # Linux desktop install. Override PREFIX or DESTDIR for packaging.
 PREFIX ?= /usr/local

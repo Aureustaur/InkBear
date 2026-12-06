@@ -1,4 +1,5 @@
 /target
+/release
 /.freebuff
 /.cloud-attachments
 **/*.rs.bk

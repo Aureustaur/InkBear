@@ -15,9 +15,6 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -39,48 +36,22 @@ jobs:
             exit 1
           fi
 
-      # InkBear depends on ImageBear's editor-core by path (../ImageBear). Check the engine out next
-      # to the workspace so the path resolves, as ci.yml does.
+      # InkBear depends on ImageBear's editor-core by path (../ImageBear). The build script mounts
+      # this checkout at that path inside the container, so the runner needs no symlink.
       - name: Check out ImageBear
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: morganlowe/ImageBear
           path: _imagebear
 
-      - name: Link the engine where the workspace expects it
-        run: ln -sfn "$GITHUB_WORKSPACE/_imagebear" "$GITHUB_WORKSPACE/../ImageBear"
-
-      # Pinned to the release 0.1.0 and 0.2.0 were built with; `stable` moves every six weeks.
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
-        with:
-          toolchain: 1.100.1
-          components: rustfmt, clippy
-
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-
-      - name: Install windowing dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
-            libxrandr-dev libxi-dev libgl1-mesa-dev
-
-      - name: Build
-        run: cargo build --locked --release
-
-      - name: Strip the binary and write its checksum
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p release
-          install -m 0755 target/release/inkbear release/inkbear-linux-x86_64
-          strip --strip-all release/inkbear-linux-x86_64
-          # The sidecar holds the bare digest and a newline, as it does on 0.1.0 and 0.2.0, so it
-          # reads as one value rather than sha256sum's path-tagged line.
-          sha256sum release/inkbear-linux-x86_64 | cut -d' ' -f1 \
-            > release/inkbear-linux-x86_64.sha256
-          file release/inkbear-linux-x86_64
-          cat release/inkbear-linux-x86_64.sha256
+      # The asset is built in the container pinned in packaging/repro, which supplies rustc, gcc,
+      # binutils and glibc and rewrites the source paths out of the binary. Nothing is installed on
+      # the runner, because a runner is exactly what made the assets differ between a tag and a
+      # developer machine. `make repro` runs the same script and gets the same bytes.
+      - name: Build the asset in the pinned container
+        env:
+          IMAGEBEAR_DIR: ${{ github.workspace }}/_imagebear
+        run: ./packaging/repro/build.sh
 
       - name: Upload the binary and its checksum
         shell: bash
