@@ -46,6 +46,8 @@ Both take `SYNC_SOURCE=asset` to install `release/inkbear-linux-x86_64` instead:
 the pinned container builds for a release, refused if it no longer matches its sidecar. That is
 how to try what a tag would ship; the host build stays the default. The switch is part of the
 unit, so re-run `make sync-enable SYNC_SOURCE=asset` (and again without it) to move between them.
+`inkbear --version` prints the version and the sha256 of the running binary, which is how to tell
+which of the two the launcher is on.
 
 The JPGs in `assets/` are the master art and the only originals, so keep them: the two SVGs and the
 PNG are traced from them by `tools/vectorize-assets.sh` (needs ImageMagick, potrace and

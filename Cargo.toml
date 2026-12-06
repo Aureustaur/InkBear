@@ -13,6 +13,7 @@ editor-core = { package = "imagebear-editor-core", path = "../ImageBear/crates/e
 egui = "0.38"
 eframe = "0.38"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+sha2 = "0.10"
 
 [profile.dev]
 opt-level = 1

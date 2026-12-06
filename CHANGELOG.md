@@ -26,6 +26,8 @@ formats changed.
 - A release workflow that builds the asset for a tag in the same container and attaches the binary
   and its digest sidecar, then downloads them again to check the sidecar describes what was
   uploaded.
+- `inkbear --version` prints the version and the sha256 of the running binary, so the installed copy
+  can be matched against the host build or the container asset without running anything else.
 
 ## 0.2.0
 
