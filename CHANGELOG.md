@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.3.0
+
+The same painting app as 0.2.0, rebuilt so the released binary can be reproduced and started on
+current stable distributions. Nothing in the canvas, the brush engine, the layers or the file
+formats changed.
+
+### Changed
+
+- Release assets are built in a pinned container (`packaging/repro`) instead of on a developer
+  machine or a CI runner: Debian bookworm fixed by image digest, a dated Debian snapshot, rustc
+  1.100.1 fixed by tarball digest, and the source paths remapped out of the binary. `make repro`
+  produces the bytes attached to the release.
+- The asset needs glibc 2.35 instead of 2.44, so it starts on Ubuntu 22.04, Debian 12, Ubuntu
+  24.04, Fedora 39 and newer instead of only on rolling Arch. The build script reads the
+  requirement back off the finished binary and fails if it rises above that floor.
+- CI runs formatting, clippy, tests and the release build against Rust 1.100.1 rather than
+  `stable`, and formats only InkBear's own package so the engine's formatting is not this
+  repository's problem.
+- The desktop entry describes the app as a completely local painting studio with no account and no
+  AI.
+
+### Added
+
+- A release workflow that builds the asset for a tag in the same container and attaches the binary
+  and its digest sidecar, then downloads them again to check the sidecar describes what was
+  uploaded.
+
 ## 0.2.0
 
 Fur and hair reach the brush panel: the engine's bristle settings, a Fixed direction with a Hair

@@ -1779,7 +1779,7 @@ dependencies = [
 
 [[package]]
 name = "imagebear-editor-core"
-version = "2.0.6"
+version = "2.0.7"
 dependencies = [
  "cosmic-text",
  "fast_image_resize",
@@ -1812,7 +1812,7 @@ dependencies = [
 
 [[package]]
 name = "inkbear-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "eframe",
  "egui",

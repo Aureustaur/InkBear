@@ -13,7 +13,9 @@ tool rail, colour panel, brush presets, layer stack and canvas navigation.
 
 ## Requirements
 
-- Rust 1.95 or newer (edition 2024)
+- Rust 1.100.1 (edition 2024), the version the release is built with
+- glibc 2.35 or newer to run a release binary: Ubuntu 22.04, Debian 12, Ubuntu 24.04, Fedora 39
+  and up
 - An ImageBear checkout at `../ImageBear`. The workspace depends on
   `../ImageBear/crates/editor-core` by path so both projects move together during development.
   To build against a fixed engine instead, point the `editor-core` dependency in the workspace
@@ -39,6 +41,15 @@ icon, and the app loads `assets/inkbear-icon.png` for its window icon.
 The JPGs in `assets/` are the master art and the only originals, so keep them: the two SVGs and the
 PNG are traced from them by `tools/vectorize-assets.sh` (needs ImageMagick, potrace and
 rsvg-convert), which is also how to rebuild them after the art changes.
+
+## The release asset
+
+`make repro` builds the asset in the container pinned in `packaging/repro` instead of on this
+machine, so the bytes do not depend on the host toolchain and two builds from a clean target
+directory are identical. It writes `release/inkbear-linux-x86_64` and a sidecar holding the bare
+sha256, which is the shape 0.1.0 and 0.2.0 shipped. The container is Debian bookworm at a dated
+snapshot with rustc 1.100.1, which is also what sets the glibc 2.35 floor above; the script fails
+if the finished binary starts asking for a newer glibc than that.
 
 ## What you can do
 
