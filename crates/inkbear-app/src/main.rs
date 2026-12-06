@@ -9,6 +9,7 @@ mod presets;
 mod presets_goldens;
 mod select;
 mod theme;
+mod updates;
 
 use std::io::Write;
 

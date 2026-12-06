@@ -1,0 +1,318 @@
+//! The optional update check and install: the only network the app performs, and only when the
+//! painter turns it on in Help, About InkBear.
+//!
+//! Requests go through the system `curl` rather than a TLS crate, so switching this on adds nothing
+//! to the dependency tree and the release container stays exactly as it is. One host is contacted
+//! (github.com), and the `latest` release redirect names the tag, so no API client or JSON parser is
+//! needed either: the asset names are fixed.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const REPO: &str = "morganlowe/InkBear";
+const ASSET: &str = "inkbear-linux-x86_64";
+
+/// A release version, compared field by field so 0.10.0 is newer than 0.9.0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Version {
+    major: u32,
+    minor: u32,
+    patch: u32,
+}
+
+impl Version {
+    /// Parses `0.3.0` or `v0.3.0`. Anything with a fourth part or a suffix is not a release tag.
+    pub fn parse(text: &str) -> Option<Self> {
+        let text = text.trim();
+        let text = text.strip_prefix('v').unwrap_or(text);
+        let mut parts = text.split('.');
+        let major = parts.next()?.parse().ok()?;
+        let minor = parts.next()?.parse().ok()?;
+        let patch = parts.next()?.parse().ok()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        Some(Self {
+            major,
+            minor,
+            patch,
+        })
+    }
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
+}
+
+/// The version this binary was built as.
+pub fn current() -> Version {
+    Version::parse(env!("CARGO_PKG_VERSION")).expect("the package version is a version")
+}
+
+fn url(tag: &str, name: &str) -> String {
+    format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
+}
+
+/// The tag the `latest` release redirects to. One request, and only the redirect is read.
+pub fn latest_tag() -> Result<String, String> {
+    let latest = format!("https://github.com/{REPO}/releases/latest");
+    let output = Command::new("curl")
+        .args([
+            "-fsS",
+            "--max-time",
+            "20",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{redirect_url}",
+        ])
+        .arg(&latest)
+        .output()
+        .map_err(|err| format!("curl could not be run: {err}"))?;
+    if !output.status.success() {
+        return Err(reason(&output.stderr, "the release page could not be read"));
+    }
+    let target = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    tag_from_url(&target).ok_or_else(|| "the newest release has no version tag".to_string())
+}
+
+/// The tag at the end of a release URL, when it looks like a version.
+fn tag_from_url(url: &str) -> Option<String> {
+    let tag = url.trim().rsplit('/').next()?;
+    Version::parse(tag)?;
+    Some(tag.to_string())
+}
+
+/// Downloads `tag`'s asset and its sidecar, checks the digest, and renames the new binary over the
+/// running one. The rename is atomic, and the running copy keeps working from the open inode until
+/// the app is restarted, which is why the window then asks for a restart rather than quitting.
+pub fn install(tag: &str) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|err| format!("this executable: {err}"))?;
+    let work = std::env::temp_dir().join(format!("inkbear-update-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).map_err(|err| format!("{}: {err}", work.display()))?;
+
+    let binary = work.join(ASSET);
+    fetch(&url(tag, ASSET), &binary)?;
+    let sidecar = work.join(format!("{ASSET}.sha256"));
+    fetch(&url(tag, &format!("{ASSET}.sha256")), &sidecar)?;
+
+    let result = replace_with(&binary, &sidecar, &exe);
+    let _ = fs::remove_dir_all(&work);
+    result
+}
+
+/// Checks `sidecar` against `binary`, then moves `binary` over `target`, atomically and executable.
+/// Split out from `install` so the part that writes into the install can be tested without a
+/// network, and so a refusal is made before anything next to the target is touched.
+fn replace_with(binary: &Path, sidecar: &Path, target: &Path) -> Result<(), String> {
+    let published = fs::read_to_string(sidecar)
+        .map_err(|err| format!("{}: {err}", sidecar.display()))?
+        .trim()
+        .to_ascii_lowercase();
+    let downloaded =
+        crate::app::sha256_file(binary).map_err(|err| format!("{}: {err}", binary.display()))?;
+    if published != downloaded {
+        return Err("the download does not match its published digest".to_string());
+    }
+
+    // Staged beside the target, because rename is only atomic within one filesystem.
+    let staged = target.with_file_name(format!(".inkbear-{}.new", std::process::id()));
+    fs::copy(binary, &staged).map_err(|err| cannot_write(target, err))?;
+    fs::set_permissions(&staged, fs::Permissions::from_mode(0o755))
+        .map_err(|err| cannot_write(target, err))?;
+    fs::rename(&staged, target).map_err(|err| cannot_write(target, err))?;
+    Ok(())
+}
+
+fn cannot_write(exe: &Path, err: std::io::Error) -> String {
+    format!(
+        "cannot replace {}: {err}. A system-wide install has to be updated by hand.",
+        exe.display()
+    )
+}
+
+fn fetch(url: &str, dest: &Path) -> Result<(), String> {
+    let output = Command::new("curl")
+        .args(["-fsSL", "--max-time", "120", "-o"])
+        .arg(dest)
+        .arg(url)
+        .output()
+        .map_err(|err| format!("curl could not be run: {err}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(reason(&output.stderr, "the download failed"))
+    }
+}
+
+/// The last line of curl's complaint, which is the part that says what went wrong.
+fn reason(stderr: &[u8], fallback: &str) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    let text = text.trim();
+    if text.is_empty() {
+        fallback.to_string()
+    } else {
+        text.lines().last().unwrap_or(fallback).to_string()
+    }
+}
+
+/// `~/.config/inkbear/settings`, one `key = value` per line. Only the update switch lives here, and
+/// the file is written when the switch changes rather than on every launch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Settings {
+    pub check_updates: bool,
+}
+
+pub fn settings_path() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(base.join("inkbear").join("settings"))
+}
+
+pub fn parse_settings(text: &str) -> Settings {
+    let mut settings = Settings::default();
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() == "check_updates" {
+            settings.check_updates = matches!(value.trim(), "on" | "true" | "yes");
+        }
+    }
+    settings
+}
+
+pub fn load_settings() -> Settings {
+    settings_path()
+        .and_then(|path| fs::read_to_string(path).ok())
+        .map(|text| parse_settings(&text))
+        .unwrap_or_default()
+}
+
+pub fn save_settings(settings: &Settings) -> std::io::Result<()> {
+    let path = settings_path()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no config directory"))?;
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let body = format!(
+        "# InkBear settings. One key per line.\n\
+         #\n\
+         # check_updates = on makes InkBear ask github.com for the newest release when it starts.\n\
+         # Nothing is sent anywhere while this is off.\n\
+         check_updates = {}\n",
+        if settings.check_updates { "on" } else { "off" }
+    );
+    fs::write(path, body)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_compare_field_by_field() {
+        let older = Version::parse("0.9.0").unwrap();
+        assert!(Version::parse("v0.10.0").unwrap() > older);
+        assert!(Version::parse("0.9.1").unwrap() > older);
+        assert!(!(Version::parse("0.8.9").unwrap() > older));
+        assert_eq!(Version::parse("v0.3.0").unwrap().to_string(), "0.3.0");
+    }
+
+    #[test]
+    fn a_tag_needs_exactly_three_parts() {
+        assert!(Version::parse("0.3").is_none());
+        assert!(Version::parse("0.3.0.1").is_none());
+        assert!(Version::parse("nightly").is_none());
+        assert!(Version::parse("").is_none());
+    }
+
+    #[test]
+    fn settings_read_their_switch_and_ignore_comments() {
+        assert!(!parse_settings("").check_updates);
+        assert!(parse_settings("check_updates = on\n").check_updates);
+        assert!(!parse_settings("check_updates = off\n").check_updates);
+        assert!(parse_settings("# check_updates = off\ncheck_updates = true\n").check_updates);
+    }
+
+    #[test]
+    fn the_package_version_is_what_this_build_reports() {
+        assert_eq!(current().to_string(), env!("CARGO_PKG_VERSION"));
+    }
+
+    #[test]
+    fn a_release_url_names_its_tag() {
+        assert_eq!(
+            tag_from_url("https://github.com/morganlowe/InkBear/releases/tag/v0.3.0").as_deref(),
+            Some("v0.3.0")
+        );
+        assert!(tag_from_url("https://github.com/morganlowe/InkBear/releases/latest").is_none());
+        assert!(tag_from_url("").is_none());
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("inkbear-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("scratch directory");
+        dir
+    }
+
+    #[test]
+    fn a_download_that_matches_its_sidecar_replaces_the_binary() {
+        let dir = scratch("replace");
+        let staged = dir.join("new");
+        fs::write(&staged, b"new bits").expect("staged download");
+        let sidecar = dir.join("new.sha256");
+        let digest = crate::app::sha256_file(&staged).expect("digest of the download");
+        fs::write(&sidecar, format!("{digest}\n")).expect("sidecar");
+        let target = dir.join("inkbear");
+        fs::write(&target, b"old bits").expect("installed copy");
+
+        replace_with(&staged, &sidecar, &target).expect("a matching download installs");
+
+        assert_eq!(fs::read(&target).expect("target"), b"new bits");
+        assert_eq!(
+            fs::metadata(&target)
+                .expect("metadata")
+                .permissions()
+                .mode()
+                & 0o777,
+            0o755,
+            "the installed copy is executable"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_download_that_disagrees_with_its_sidecar_leaves_the_binary_alone() {
+        let dir = scratch("refuse");
+        let staged = dir.join("new");
+        fs::write(&staged, b"new bits").expect("staged download");
+        let sidecar = dir.join("new.sha256");
+        fs::write(&sidecar, format!("{}\n", "0".repeat(64))).expect("sidecar");
+        let target = dir.join("inkbear");
+        fs::write(&target, b"old bits").expect("installed copy");
+
+        let err = replace_with(&staged, &sidecar, &target).expect_err("a bad digest is refused");
+
+        assert!(err.contains("does not match"), "{err}");
+        assert_eq!(fs::read(&target).expect("target"), b"old bits");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Live: asks github.com. Ignored by default, because the gate and CI run without a network.
+    #[test]
+    #[ignore = "needs github.com"]
+    fn the_live_check_finds_a_version_tag() {
+        let tag = latest_tag().expect("github.com should answer");
+        assert!(Version::parse(&tag).is_some(), "{tag}");
+    }
+}

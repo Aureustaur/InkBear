@@ -3,6 +3,7 @@
 //! `editor-core`; this crate only owns the painting UI.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use editor_core::{
@@ -25,6 +26,7 @@ use crate::picker::ColorPicker;
 use crate::presets::{self, Preset};
 use crate::select::{self, Drag};
 use crate::theme;
+use crate::updates;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tool {
@@ -190,6 +192,28 @@ fn tip_name(tip: BrushTipShape) -> &'static str {
     }
 }
 
+/// What the About window says about updates, and which buttons it offers.
+#[derive(Clone, Default)]
+enum UpdateState {
+    #[default]
+    Idle,
+    Checking,
+    Current,
+    Available {
+        version: updates::Version,
+        tag: String,
+    },
+    Downloading(updates::Version),
+    Installed(updates::Version),
+    Failed(String),
+}
+
+/// What a worker thread sends back, so that drawing a frame never waits on the network.
+enum UpdateEvent {
+    Checked(Result<String, String>),
+    Installed(Result<String, String>),
+}
+
 pub struct InkApp {
     doc: CanvasDoc,
     view: View,
@@ -247,6 +271,10 @@ pub struct InkApp {
     /// first opened: it is what tells the host build and the container asset apart, and hashing
     /// 30 MB is not something to repeat on every frame.
     about_digest: Option<String>,
+
+    check_updates: bool,
+    updates: UpdateState,
+    updates_rx: Option<Receiver<UpdateEvent>>,
 }
 
 /// The pointer and key state the canvas needs for one frame, read once.
@@ -290,13 +318,18 @@ impl CanvasInput {
     }
 }
 
+/// The sha256 of a file on disk, as lowercase hex: the running binary for the About window, and a
+/// downloaded update for the digest check before it is installed.
+pub fn sha256_file(path: &Path) -> std::io::Result<String> {
+    let bytes = std::fs::read(path)?;
+    Ok(format!("{:x}", Sha256::digest(&bytes)))
+}
+
 /// The sha256 of the executable that is running, which is how a copy found on `PATH` is matched to
 /// the build it came from: started from `release/inkbear-linux-x86_64` the digest is the one in
 /// that file's `.sha256` sidecar. `--version` prints the same value.
 pub fn binary_sha256() -> std::io::Result<String> {
-    let exe = std::env::current_exe()?;
-    let bytes = std::fs::read(exe)?;
-    Ok(format!("{:x}", Sha256::digest(&bytes)))
+    sha256_file(&std::env::current_exe()?)
 }
 
 impl InkApp {
@@ -306,6 +339,10 @@ impl InkApp {
         // The first run writes the starter presets; after that the folder is used as it stands.
         if let Some(seeded) = presets::seed() {
             app.presets = seeded;
+        }
+        // The one automatic request, and only when the painter turned it on.
+        if app.check_updates {
+            app.start_check(&cc.egui_ctx);
         }
         app
     }
@@ -359,6 +396,9 @@ impl InkApp {
             new_name: "Untitled".to_string(),
             show_about: false,
             about_digest: None,
+            check_updates: updates::load_settings().check_updates,
+            updates: UpdateState::default(),
+            updates_rx: None,
         }
     }
 
@@ -1993,6 +2033,68 @@ impl InkApp {
         }
     }
 
+    /// Starts the check on a thread; the answer arrives through `updates_rx` and `poll_updates`
+    /// picks it up on a later frame, so no frame waits on the network.
+    fn start_check(&mut self, ctx: &egui::Context) {
+        if matches!(
+            self.updates,
+            UpdateState::Checking | UpdateState::Downloading(_)
+        ) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.updates_rx = Some(rx);
+        self.updates = UpdateState::Checking;
+        ctx.request_repaint();
+        std::thread::spawn(move || {
+            let _ = tx.send(UpdateEvent::Checked(updates::latest_tag()));
+        });
+    }
+
+    /// Downloads, verifies and installs `tag` on a thread, with the same contract as a check.
+    fn start_install(&mut self, tag: String, version: updates::Version, ctx: &egui::Context) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.updates_rx = Some(rx);
+        self.updates = UpdateState::Downloading(version);
+        ctx.request_repaint();
+        std::thread::spawn(move || {
+            let result = updates::install(&tag).map(|()| tag);
+            let _ = tx.send(UpdateEvent::Installed(result));
+        });
+    }
+
+    fn poll_updates(&mut self) {
+        let Some(rx) = self.updates_rx.as_ref() else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(UpdateEvent::Checked(Ok(tag))) => {
+                self.updates_rx = None;
+                self.updates = match updates::Version::parse(&tag) {
+                    Some(version) if version > updates::current() => {
+                        UpdateState::Available { version, tag }
+                    }
+                    _ => UpdateState::Current,
+                };
+            }
+            Ok(UpdateEvent::Checked(Err(err))) => {
+                self.updates_rx = None;
+                self.updates = UpdateState::Failed(err);
+            }
+            Ok(UpdateEvent::Installed(Ok(tag))) => {
+                self.updates_rx = None;
+                let version = updates::Version::parse(&tag).unwrap_or_else(updates::current);
+                self.updates = UpdateState::Installed(version);
+            }
+            Ok(UpdateEvent::Installed(Err(err))) => {
+                self.updates_rx = None;
+                self.updates = UpdateState::Failed(err);
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => self.updates_rx = None,
+        }
+    }
+
     fn dialogs(&mut self, ctx: &egui::Context) {
         if self.show_new {
             let mut open = true;
@@ -2073,6 +2175,71 @@ impl InkApp {
                     ui.add(egui::Label::new(small(digest)).selectable(true));
                     ui.add_space(6.0);
                     ui.label(small("Apache-2.0"));
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.add_space(4.0);
+                    let mut check = self.check_updates;
+                    if ui
+                        .checkbox(&mut check, "Check for updates on launch")
+                        .changed()
+                    {
+                        self.check_updates = check;
+                        let settings = updates::Settings {
+                            check_updates: check,
+                        };
+                        if let Err(err) = updates::save_settings(&settings) {
+                            self.updates = UpdateState::Failed(format!("settings: {err}"));
+                        } else if check && matches!(self.updates, UpdateState::Idle) {
+                            self.start_check(ctx);
+                        }
+                    }
+                    ui.add_space(4.0);
+                    match self.updates.clone() {
+                        UpdateState::Idle => {
+                            ui.label(small("Off: nothing is sent anywhere."));
+                            if ui.button("Check for updates").clicked() {
+                                self.start_check(ctx);
+                            }
+                        }
+                        UpdateState::Checking => {
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(small("Asking github.com for the newest release…"));
+                            });
+                        }
+                        UpdateState::Current => {
+                            ui.label(small(format!(
+                                "{} is the newest release.",
+                                updates::current()
+                            )));
+                            if ui.button("Check again").clicked() {
+                                self.start_check(ctx);
+                            }
+                        }
+                        UpdateState::Available { version, tag } => {
+                            ui.label(small(format!("{version} is available.")));
+                            if ui.button(format!("Update to {version}")).clicked() {
+                                self.start_install(tag, version, ctx);
+                            }
+                        }
+                        UpdateState::Downloading(version) => {
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(small(format!("Downloading {version}…")));
+                            });
+                        }
+                        UpdateState::Installed(version) => {
+                            ui.label(small(format!(
+                                "Updated to {version}. Restart InkBear to run it."
+                            )));
+                        }
+                        UpdateState::Failed(err) => {
+                            ui.label(small(format!("Update failed: {err}")));
+                            if ui.button("Try again").clicked() {
+                                self.start_check(ctx);
+                            }
+                        }
+                    }
                 });
             if !open {
                 self.show_about = false;
@@ -2171,6 +2338,12 @@ impl eframe::App for InkApp {
         egui::CentralPanel::default()
             .frame(Frame::new().fill(theme::CANVAS_BG))
             .show(ui, |ui| self.canvas(ui));
+
+        if self.updates_rx.is_some() {
+            // A check or download is running on a thread; look again shortly instead of blocking.
+            ui.ctx().request_repaint_after(Duration::from_millis(200));
+        }
+        self.poll_updates();
 
         self.dialogs(ui.ctx());
         self.sync_title(ui.ctx());

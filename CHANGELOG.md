@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- An optional update check in Help, About InkBear, off until it is turned on: one request to
+  github.com for the newest release, made through the system `curl` so the build gains no network
+  stack. The switch is kept in `~/.config/inkbear/settings`, and the window says when a newer
+  release exists.
+- An Update button that downloads that release's binary and its sidecar, refuses the file unless
+  the digest matches, and replaces the running binary in one atomic rename, then asks for a restart.
+
 ## 0.3.0
 
 The same painting app as 0.2.0, rebuilt so the released binary can be reproduced and started on

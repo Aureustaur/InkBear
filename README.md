@@ -62,6 +62,18 @@ sha256, which is the shape 0.1.0 and 0.2.0 shipped. The container is Debian book
 snapshot with rustc 1.100.1, which is also what sets the glibc 2.35 floor above; the script fails
 if the finished binary starts asking for a newer glibc than that.
 
+## Updates
+
+Help, About InkBear can look for a newer release and install it. The check is off by default and
+the switch is kept in `~/.config/inkbear/settings`; once it is on, InkBear asks github.com for the
+newest release when it starts, or when you press Check for updates. The request goes through the
+system `curl`, so the build itself gains no network stack, and only that one host is contacted.
+
+Updating downloads `inkbear-linux-x86_64` and its `.sha256` from that release, refuses the file
+unless the digest matches, and renames it over the running binary, so restart InkBear to run the
+new one. The install directory has to be writable: a `~/.local` copy updates where it stands, while
+a `/usr/local` copy reports that it needs root and has to be replaced by hand.
+
 ## What you can do
 
 - **Paint** with a stabilised brush: size, opacity, flow, hardness, spacing, pressure-driven size
@@ -133,8 +145,9 @@ rather than the whole canvas.
 
 These follow the ImageBear engineering charter, which InkBear shares:
 
-- No AI, no network services, no telemetry, no accounts. All painting is local and
-  deterministic.
+- No AI, no telemetry, no accounts. All painting is local and deterministic. The one exception is
+  the update check in Help, About InkBear: off unless you turn it on, one request to github.com,
+  and nothing about you or your work in it.
 - Pure Rust crates under MIT, Apache-2.0, BSD or Zlib licences only.
 - Strict core/UI separation: the engine has zero `egui`, `eframe` or `rfd` dependencies, and
   InkBear adds no engine code of its own.
