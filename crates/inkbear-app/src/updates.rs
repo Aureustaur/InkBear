@@ -92,6 +92,14 @@ fn tag_from_url(url: &str) -> Option<String> {
 /// the app is restarted, which is why the window then asks for a restart rather than quitting.
 pub fn install(tag: &str) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|err| format!("this executable: {err}"))?;
+    install_into(tag, &exe)
+}
+
+/// The whole chain against `target`: download the asset and its sidecar, check the digest, then
+/// replace `target`. Taking the path as an argument is what lets a live test run every step
+/// somewhere harmless, instead of the only way to exercise it being to overwrite the caller's own
+/// binary.
+fn install_into(tag: &str, target: &Path) -> Result<(), String> {
     let work = std::env::temp_dir().join(format!("inkbear-update-{}", std::process::id()));
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).map_err(|err| format!("{}: {err}", work.display()))?;
@@ -101,14 +109,14 @@ pub fn install(tag: &str) -> Result<(), String> {
     let sidecar = work.join(format!("{ASSET}.sha256"));
     fetch(&url(tag, &format!("{ASSET}.sha256")), &sidecar)?;
 
-    let result = replace_with(&binary, &sidecar, &exe);
+    let result = replace_with(&binary, &sidecar, target);
     let _ = fs::remove_dir_all(&work);
     result
 }
 
 /// Checks `sidecar` against `binary`, then moves `binary` over `target`, atomically and executable.
-/// Split out from `install` so the part that writes into the install can be tested without a
-/// network, and so a refusal is made before anything next to the target is touched.
+/// Split out of `install_into` so that the part that writes into the install can be tested without
+/// a network, and so a refusal is made before anything next to the target is touched.
 fn replace_with(binary: &Path, sidecar: &Path, target: &Path) -> Result<(), String> {
     let published = fs::read_to_string(sidecar)
         .map_err(|err| format!("{}: {err}", sidecar.display()))?
@@ -335,6 +343,48 @@ mod tests {
 
         assert_eq!(downloaded, published);
         assert!(fs::metadata(&binary).expect("metadata").len() > 1_000_000);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Live: the whole button, against a copy in a temp directory rather than this process's own
+    /// binary. Downloads a published release, checks it against its sidecar, replaces the copy, and
+    /// runs the result, so the chain is proved end to end without touching an install.
+    #[test]
+    #[ignore = "needs github.com"]
+    fn the_live_install_replaces_a_copy_end_to_end() {
+        let dir = scratch("live-install");
+        let target = dir.join("inkbear");
+        fs::write(&target, b"an older copy").expect("seed the copy");
+
+        install_into("v0.3.0", &target).expect("the published release installs");
+
+        let sidecar = dir.join("published.sha256");
+        fetch(&url("v0.3.0", &format!("{ASSET}.sha256")), &sidecar).expect("the sidecar downloads");
+        let published = fs::read_to_string(&sidecar)
+            .expect("sidecar text")
+            .trim()
+            .to_string();
+        assert_eq!(
+            crate::app::sha256_file(&target).expect("digest of the installed copy"),
+            published,
+            "the installed copy is the published asset"
+        );
+
+        let mode = fs::metadata(&target)
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o755, "the installed copy is executable");
+
+        let output = Command::new(&target)
+            .arg("--version")
+            .output()
+            .expect("the installed copy runs");
+        assert!(output.status.success(), "{output:?}");
+        let reported = String::from_utf8_lossy(&output.stdout);
+        assert!(reported.contains("inkbear 0.3.0"), "{reported}");
+
         let _ = fs::remove_dir_all(&dir);
     }
 }
