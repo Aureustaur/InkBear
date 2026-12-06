@@ -1,9 +1,9 @@
 [Unit]
-Description=Install InkBear when the release build is replaced
+Description=Install InkBear when the watched build is replaced
 
 [Path]
-# The file cargo writes at the end of `cargo build --release`.
-PathChanged=@PROJECT@/target/release/inkbear
+# target/release/inkbear for the host build, release/inkbear-linux-x86_64 for the container asset.
+PathChanged=@PROJECT@/@WATCH@
 Unit=inkbear-sync.service
 
 [Install]

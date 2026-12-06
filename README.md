@@ -42,6 +42,11 @@ icon, and the app loads `assets/inkbear-icon.png` for its window icon.
 systemd user path unit that reruns it whenever `target/release/inkbear` is rebuilt, so a local
 build becomes the launcher's InkBear on its own. `make sync-disable` removes it.
 
+Both take `SYNC_SOURCE=asset` to install `release/inkbear-linux-x86_64` instead: the exact bytes
+the pinned container builds for a release, refused if it no longer matches its sidecar. That is
+how to try what a tag would ship; the host build stays the default. The switch is part of the
+unit, so re-run `make sync-enable SYNC_SOURCE=asset` (and again without it) to move between them.
+
 The JPGs in `assets/` are the master art and the only originals, so keep them: the two SVGs and the
 PNG are traced from them by `tools/vectorize-assets.sh` (needs ImageMagick, potrace and
 rsvg-convert), which is also how to rebuild them after the art changes.
