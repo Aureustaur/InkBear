@@ -41,7 +41,7 @@ jobs:
       - name: Check out ImageBear
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: morganlowe/ImageBear
+          repository: Aureustaur/ImageBear
           path: _imagebear
 
       # The asset is built in the container pinned in packaging/repro, which supplies rustc, gcc,

@@ -6,13 +6,13 @@
 
   **Completely local painting and illustration in Rust. No account, no AI, no nonsense.**
 
-  [![Version: v0.4.1](https://img.shields.io/badge/Version-v0.4.1-success.svg)](https://github.com/morganlowe/InkBear/releases)
+  [![Version: v0.4.1](https://img.shields.io/badge/Version-v0.4.1-success.svg)](https://github.com/Aureustaur/InkBear/releases)
   [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
   [![Platform: Linux x86_64](https://img.shields.io/badge/Platform-Linux_x86_64-orange.svg)](#install)
   [![Stack: Rust | egui](https://img.shields.io/badge/Stack-Rust_%7C_egui-red.svg)](#architecture)
   [![Local: No AI | No Telemetry](https://img.shields.io/badge/Local-No_AI_%7C_No_Telemetry-success.svg)](#why-inkbear)
 
-  [**Releases**](https://github.com/morganlowe/InkBear/releases) · [**Report Bug**](https://github.com/morganlowe/InkBear/issues) · [**Request Feature**](https://github.com/morganlowe/InkBear/issues) · [**Security**](SECURITY.md)
+  [**Releases**](https://github.com/Aureustaur/InkBear/releases) · [**Report Bug**](https://github.com/Aureustaur/InkBear/issues) · [**Request Feature**](https://github.com/Aureustaur/InkBear/issues) · [**Security**](SECURITY.md)
 
   ---
 
@@ -21,7 +21,7 @@
 
 ---
 
-InkBear is the painting studio of the Bear family: a fast, layer-based painting and illustration app written in pure Rust, with the workflow of PaintTool SAI, Clip Studio Paint, and Procreate. It sits beside [ImageBear](https://github.com/morganlowe/ImageBear), the raster and vector image editor, and [CutBear](https://github.com/morganlowe/CutBear), the sign-vinyl cutting companion.
+InkBear is the painting studio of the Bear family: a fast, layer-based painting and illustration app written in pure Rust, with the workflow of PaintTool SAI, Clip Studio Paint, and Procreate. It sits beside [ImageBear](https://github.com/Aureustaur/ImageBear), the raster and vector image editor, and [CutBear](https://github.com/Aureustaur/CutBear), the sign-vinyl cutting companion.
 
 InkBear is a focused painting shell only. The document engine — sparse 256 x 256 copy-on-write tiles, the brush and eraser stroke engine, wet blending, the compositor, undo history, and RPSD/PSD readers and writers — comes from ImageBear's `editor-core` crate. InkBear adds the illustration workspace: tool rail, colour panel, brush presets, layer stack, and canvas navigation.
 
@@ -29,14 +29,14 @@ InkBear is completely local: no account, no AI, no cloud service, no upload step
 
 ## Which App Do I Need?
 
-InkBear, [ImageBear](https://github.com/morganlowe/ImageBear), and [CutBear](https://github.com/morganlowe/CutBear) form the Bear family of local-first creative tools, sharing ImageBear's `editor-core` document engine with separate downloads and release notes:
+InkBear, [ImageBear](https://github.com/Aureustaur/ImageBear), and [CutBear](https://github.com/Aureustaur/CutBear) form the Bear family of local-first creative tools, sharing ImageBear's `editor-core` document engine with separate downloads and release notes:
 
 | Goal | Application |
 | :--- | :--- |
 | Paint and illustrate with a SAI or Clip Studio Paint style workspace | **InkBear** |
-| Edit images, composites, vectors, text, and animation | **[ImageBear](https://github.com/morganlowe/ImageBear)** |
+| Edit images, composites, vectors, text, and animation | **[ImageBear](https://github.com/Aureustaur/ImageBear)** |
 | Paint a piece, then finish it with image editing | Install both; save an RPSD in InkBear, then open it in ImageBear |
-| Cut vinyl, make signs, or send jobs to a plotter | **[CutBear](https://github.com/morganlowe/CutBear)** |
+| Cut vinyl, make signs, or send jobs to a plotter | **[CutBear](https://github.com/Aureustaur/CutBear)** |
 | Edit a design and then cut it | Install both; save an RPSD or PSD in ImageBear, then open it in CutBear |
 
 ---
@@ -108,7 +108,7 @@ crates/inkbear-app    painting UI: eframe/egui shell, canvas texture uploader, p
 | **Save layered** | RPSD |
 | **Export** | PNG |
 
-RPSD is the Bear family's native lossless layered format and the format InkBear saves. PSD support covers layered reading for the features the engine implements; it is not a complete implementation of every PSD feature. A painting started in InkBear is a layered RPSD you can carry into [ImageBear](https://github.com/morganlowe/ImageBear) for retouching and back again.
+RPSD is the Bear family's native lossless layered format and the format InkBear saves. PSD support covers layered reading for the features the engine implements; it is not a complete implementation of every PSD feature. A painting started in InkBear is a layered RPSD you can carry into [ImageBear](https://github.com/Aureustaur/ImageBear) for retouching and back again.
 
 <div align="right"><a href="#readme-top">↑ Back to top</a></div>
 
@@ -118,7 +118,7 @@ RPSD is the Bear family's native lossless layered format and the format InkBear 
 
 ### Prebuilt Releases
 
-Download the latest build from the [**GitHub Releases**](https://github.com/morganlowe/InkBear/releases) page:
+Download the latest build from the [**GitHub Releases**](https://github.com/Aureustaur/InkBear/releases) page:
 
 | Platform | Asset | Run |
 | :--- | :--- | :--- |
@@ -132,7 +132,7 @@ The release is a single stripped Linux x86_64 binary requiring glibc 2.35 or new
 `make install` installs the binary to `/usr/local/bin` along with the desktop entry and both icon sizes:
 
 ```bash
-git clone https://github.com/morganlowe/InkBear.git
+git clone https://github.com/Aureustaur/InkBear.git
 cd InkBear
 sudo make install
 ```
@@ -169,7 +169,7 @@ The workspace depends on `../ImageBear/crates/editor-core` by path so both proje
 ### Build, Run & Quality Gate
 
 ```bash
-git clone https://github.com/morganlowe/InkBear.git
+git clone https://github.com/Aureustaur/InkBear.git
 cd InkBear
 cargo run --release      # or: make run
 ```
@@ -269,7 +269,7 @@ InkBear is a pure painting shell over ImageBear's `editor-core` crate (`../Image
 <summary><strong>How do I move artwork between InkBear, ImageBear, and CutBear?</strong></summary>
 <br />
 
-Save your painting as an `.rpsd` file in InkBear and open it directly in [ImageBear](https://github.com/morganlowe/ImageBear) for adjustments, filters, layer styles, or text — or export to `.psd`/`.rpsd` from ImageBear and open it in [CutBear](https://github.com/morganlowe/CutBear) for vinyl cutting.
+Save your painting as an `.rpsd` file in InkBear and open it directly in [ImageBear](https://github.com/Aureustaur/ImageBear) for adjustments, filters, layer styles, or text — or export to `.psd`/`.rpsd` from ImageBear and open it in [CutBear](https://github.com/Aureustaur/CutBear) for vinyl cutting.
 
 </details>
 
@@ -285,7 +285,7 @@ The prebuilt `inkbear-linux-x86_64` binary is built inside a pinned Debian bookw
 
 ## Contributing
 
-Bug reports, security reviews, and pull requests are welcome at [github.com/morganlowe/InkBear](https://github.com/morganlowe/InkBear).
+Bug reports, security reviews, and pull requests are welcome at [github.com/Aureustaur/InkBear](https://github.com/Aureustaur/InkBear).
 
 1. Fork the repository alongside a matching `ImageBear` checkout and create a feature branch.
 2. Keep engine/tile/stroke changes in `ImageBear/crates/editor-core` and UI/preset changes in `crates/inkbear-app`.
@@ -295,7 +295,7 @@ Bug reports, security reviews, and pull requests are welcome at [github.com/morg
 
 InkBear has no account system, telemetry, or AI, and no cloud service. Documents are parsed and written locally. Its only network request is the opt-in update check, which asks GitHub for the latest release tag, downloads from that release only if you press **Update**, and sends nothing about the document. The engine, including the PSD and RPSD readers and writers, lives in ImageBear; InkBear-specific surfaces are canvas texture upload, path handling, and resource growth on very large canvases.
 
-Report a suspected vulnerability privately through [GitHub Security Advisories](https://github.com/morganlowe/InkBear/security/advisories/new). See [SECURITY.md](SECURITY.md) for supported versions and scope.
+Report a suspected vulnerability privately through [GitHub Security Advisories](https://github.com/Aureustaur/InkBear/security/advisories/new). See [SECURITY.md](SECURITY.md) for supported versions and scope.
 
 ---
 
