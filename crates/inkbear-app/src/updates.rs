@@ -57,18 +57,19 @@ fn url(tag: &str, name: &str) -> String {
     format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
 }
 
-/// The tag the `latest` release redirects to. One request, and only the redirect is read.
+/// The tag the `latest` release redirects to. Follows multi-hop redirects so repository
+/// transfers keep resolving to the final release tag URL.
 pub fn latest_tag() -> Result<String, String> {
     let latest = format!("https://github.com/{REPO}/releases/latest");
     let output = Command::new("curl")
         .args([
-            "-fsS",
+            "-fsSL",
             "--max-time",
             "20",
             "-o",
             "/dev/null",
             "-w",
-            "%{redirect_url}",
+            "%{url_effective}",
         ])
         .arg(&latest)
         .output()

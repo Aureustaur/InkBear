@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+### Changed
+
+- Updated GitHub repository references and metadata for the migration to `Aureustaur/InkBear`.
+- Updated the update checker in `crates/inkbear-app/src/updates.rs` to follow multi-hop HTTP redirects (`-L` with `%{url_effective}`) so release checks survive repository transfers.
+
 ## 0.4.1
 
 No application change; this release carries documentation corrections.
