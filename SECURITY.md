@@ -13,13 +13,13 @@ Only the latest release receives security patches.
 
 If you discover a security vulnerability in InkBear, do not open a public issue.
 
-Report vulnerabilities privately via [GitHub Security Advisories](https://github.com/morganlowe/InkBear/security/advisories/new).
+Report vulnerabilities privately via [GitHub Security Advisories](https://github.com/Aureustaur/InkBear/security/advisories/new).
 
 ### Scope
 
 InkBear is the desktop shell; the document engine, file parsers, and writers live in ImageBear's
 `editor-core` crate, so reports that depend on parsing or writing pixels, PSD/RPSD packages, or
-embedded profiles belong to the [ImageBear repository](https://github.com/morganlowe/ImageBear/security/advisories/new).
+embedded profiles belong to the [ImageBear repository](https://github.com/Aureustaur/ImageBear/security/advisories/new).
 InkBear-specific surfaces are:
 
 - **Canvas texture upload**: tile rectangle arithmetic, buffer indexing, and partial texture

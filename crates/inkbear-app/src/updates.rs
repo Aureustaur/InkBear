@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const REPO: &str = "morganlowe/InkBear";
+const REPO: &str = "Aureustaur/InkBear";
 const ASSET: &str = "inkbear-linux-x86_64";
 
 /// A release version, compared field by field so 0.10.0 is newer than 0.9.0.
@@ -327,10 +327,10 @@ mod tests {
     #[test]
     fn a_release_url_names_its_tag() {
         assert_eq!(
-            tag_from_url("https://github.com/morganlowe/InkBear/releases/tag/v0.3.0").as_deref(),
+            tag_from_url("https://github.com/Aureustaur/InkBear/releases/tag/v0.3.0").as_deref(),
             Some("v0.3.0")
         );
-        assert!(tag_from_url("https://github.com/morganlowe/InkBear/releases/latest").is_none());
+        assert!(tag_from_url("https://github.com/Aureustaur/InkBear/releases/latest").is_none());
         assert!(tag_from_url("").is_none());
     }
 
